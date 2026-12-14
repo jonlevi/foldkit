@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 
 
@@ -27,26 +26,26 @@
   </noscript>
   
   <!-- Loaded before other Sphinx assets -->
-  <link href="_static/styles/theme.css?digest=90905a2f556bf617f1a9" rel="stylesheet" />
-<link href="_static/styles/pydata-sphinx-theme.css?digest=90905a2f556bf617f1a9" rel="stylesheet" />
+  <link href="_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
 
     <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=720ed60b" />
     <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
-    <link rel="stylesheet" type="text/css" href="_static/sphinx-design.min.css?v=95c83b7e" />
+    <link rel="stylesheet" type="text/css" href="_static/sphinx-design.min.css?v=6a604523" />
     <link rel="stylesheet" type="text/css" href="_static/custom.css?v=741d8101" />
   
   <!-- So that users can add custom icons -->
-  <script defer src="_static/scripts/fontawesome.js?digest=90905a2f556bf617f1a9"></script>
+  <script defer src="_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
   <!-- Pre-loaded scripts that we'll load fully later -->
-  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9" />
-<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9" />
+  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
 
     <script src="_static/documentation_options.js?v=92734c54"></script>
     <script src="_static/doctools.js?v=9bcbadda"></script>
     <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
     <script src="_static/clipboard.min.js?v=a7894cd8"></script>
     <script src="_static/copybutton.js?v=f281be69"></script>
-    <script src="_static/design-tabs.js?v=f930bc37"></script>
+    <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
     <script>DOCUMENTATION_OPTIONS.pagename = 'tutorial';</script>
     <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
     <link rel="index" title="Index" href="genindex.html" />
@@ -54,8 +53,9 @@
     <link rel="next" title="API Reference" href="api.html" />
     <link rel="prev" title="Installation" href="installation.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.1" />
+  <meta name="docsearch:version" content="1.0.2" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -103,7 +103,7 @@
   
     <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
 <div class="bd-header__inner bd-page-width">
-  <button class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
     <span class="fa-solid fa-bars"></span>
   </button>
   
@@ -145,7 +145,7 @@
 
 
 <li class="nav-item current active">
-  <a class="nav-link nav-internal" href="#">
+  <a class="nav-link nav-internal" href="#" aria-current="page">
     Tutorial
   </a>
 </li>
@@ -168,7 +168,7 @@
         <div class="navbar-item navbar-persistent--container">
           
 
-<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
@@ -179,15 +179,15 @@
         <div class="navbar-item">
 
 <div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
-  <button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
-    <i class="theme-switch fa-solid fa-sun fa-lg fa-fw" data-mode="light" title="Light"></i>
-    <i class="theme-switch fa-solid fa-moon fa-lg fa-fw" data-mode="dark" title="Dark"></i>
-    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg fa-fw" data-mode="auto" title="System Settings"></i>
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
   </button>
   <ul class="dropdown-menu dropdown-menu-end">
-    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg fa-fw me-1"></i>System Settings</button></li>
-    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg fa-fw me-1"></i>Light</button></li>
-    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg fa-fw me-1"></i>Dark</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
   </ul>
 </div></div>
       
@@ -235,7 +235,7 @@
   
     <div class="navbar-persistent--mobile">
 
-<button class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
  <i class="fa-solid fa-magnifying-glass"></i>
  <span class="search-button__default-text">Search</span>
  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
@@ -244,7 +244,7 @@
   
 
   
-    <button class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page">
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
       <span class="fa-solid fa-outdent"></span>
     </button>
   
@@ -258,7 +258,7 @@
       
       
       
-      <dialog id="pst-primary-sidebar-modal"></dialog>
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
       <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
         
 
@@ -282,7 +282,7 @@
 
 
 <li class="nav-item current active">
-  <a class="nav-link nav-internal" href="#">
+  <a class="nav-link nav-internal" href="#" aria-current="page">
     Tutorial
   </a>
 </li>
@@ -307,15 +307,15 @@
           <div class="navbar-item">
 
 <div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
-  <button class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
-    <i class="theme-switch fa-solid fa-sun fa-lg fa-fw" data-mode="light" title="Light"></i>
-    <i class="theme-switch fa-solid fa-moon fa-lg fa-fw" data-mode="dark" title="Dark"></i>
-    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg fa-fw" data-mode="auto" title="System Settings"></i>
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
   </button>
   <ul class="dropdown-menu dropdown-menu-end">
-    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg fa-fw me-1"></i>System Settings</button></li>
-    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg fa-fw me-1"></i>Light</button></li>
-    <li><button class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg fa-fw me-1"></i>Dark</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
   </ul>
 </div></div>
         
@@ -402,7 +402,7 @@
     
     <li class="breadcrumb-item breadcrumb-home">
       <a href="index.html" class="nav-link" aria-label="Home">
-        <i class="fa-solid fa-home"></i>
+        <i class="fa-solid fa-house"></i>
       </a>
     </li>
     <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Tutorial</span></li>
@@ -442,24 +442,24 @@ confidences.json  model.cif  summary_confidences.json
 <p>Load the result:</p>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">foldkit</span>
 
-<span class="n">result_obj</span> <span class="o">=</span> <span class="n">foldkit</span><span class="o">.</span><span class="n">AF3Result</span><span class="o">.</span><span class="n">load_af3_result</span><span class="p">(</span><span class="s2">&quot;tutorial_example/single_result&quot;</span><span class="p">)</span>
+<span class="n">result_obj</span> <span class="o">=</span> <span class="n">foldkit</span><span class="o">.</span><span class="n">AF3Result</span><span class="o">.</span><span class="n">load_af3_result</span><span class="p">(</span><span class="s2">"tutorial_example/single_result"</span><span class="p">)</span>
 </pre></div>
 </div>
 <p>This object has access to all of the confidence metadata, as well as the
 ability to compute specific statistics from it:</p>
 <div class="highlight-pycon notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">chains</span>
-<span class="go">[np.str_(&#39;A&#39;), np.str_(&#39;B&#39;), np.str_(&#39;M&#39;), np.str_(&#39;P&#39;)]</span>
+<span class="go">[np.str_('A'), np.str_('B'), np.str_('M'), np.str_('P')]</span>
 
 <span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">get_ptm</span><span class="p">()</span>  <span class="c1"># mean global PTM</span>
 <span class="go">0.81</span>
 
-<span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">get_ptm</span><span class="p">(</span><span class="s2">&quot;A&quot;</span><span class="p">)</span>  <span class="c1"># mean PTM for chain A</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">get_ptm</span><span class="p">(</span><span class="s2">"A"</span><span class="p">)</span>  <span class="c1"># mean PTM for chain A</span>
 <span class="go">0.82</span>
 
-<span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">get_ipae</span><span class="p">(</span><span class="n">chain1</span><span class="o">=</span><span class="s2">&quot;B&quot;</span><span class="p">,</span> <span class="n">chain2</span><span class="o">=</span><span class="s2">&quot;P&quot;</span><span class="p">)</span>  <span class="c1"># ipae between chain B and chain P</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">get_ipae</span><span class="p">(</span><span class="n">chain1</span><span class="o">=</span><span class="s2">"B"</span><span class="p">,</span> <span class="n">chain2</span><span class="o">=</span><span class="s2">"P"</span><span class="p">)</span>  <span class="c1"># ipae between chain B and chain P</span>
 <span class="go">np.float64(6.245691056910569)</span>
 
-<span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">get_ipsae</span><span class="p">(</span><span class="n">chain1</span><span class="o">=</span><span class="s2">&quot;B&quot;</span><span class="p">,</span> <span class="n">chain2</span><span class="o">=</span><span class="s2">&quot;P&quot;</span><span class="p">)</span>  <span class="c1"># ipsae between chain B and chain P</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">get_ipsae</span><span class="p">(</span><span class="n">chain1</span><span class="o">=</span><span class="s2">"B"</span><span class="p">,</span> <span class="n">chain2</span><span class="o">=</span><span class="s2">"P"</span><span class="p">)</span>  <span class="c1"># ipsae between chain B and chain P</span>
 <span class="go">np.float64(0.292483968491584)</span>
 </pre></div>
 </div>
@@ -470,8 +470,16 @@ ability to compute specific statistics from it:</p>
 <p>By default, these methods compute the mean over the confidence metrics
 aggregated per chain / chain-pair. You can pass a custom <code class="docutils literal notranslate"><span class="pre">agg</span></code> for a
 different aggregation:</p>
-<div class="highlight-pycon notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">get_ipae</span><span class="p">(</span><span class="n">chain1</span><span class="o">=</span><span class="s2">&quot;B&quot;</span><span class="p">,</span> <span class="n">chain2</span><span class="o">=</span><span class="s2">&quot;P&quot;</span><span class="p">,</span> <span class="n">agg</span><span class="o">=</span><span class="nb">max</span><span class="p">)</span>
+<div class="highlight-pycon notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">get_ipae</span><span class="p">(</span><span class="n">chain1</span><span class="o">=</span><span class="s2">"B"</span><span class="p">,</span> <span class="n">chain2</span><span class="o">=</span><span class="s2">"P"</span><span class="p">,</span> <span class="n">agg</span><span class="o">=</span><span class="nb">max</span><span class="p">)</span>
 <span class="go">np.float64(29.8)</span>
+</pre></div>
+</div>
+<p>Specify residue token IDs to compute the confidence metrics aggregated over subchains:</p>
+<div class="highlight-pycon notranslate"><div class="highlight"><pre><span></span><span class="go">cdr3b_tokens = result_obj.get_subchain_tokens(chain="B", subchain_seq="CASSLWEKLAKNIQYF")</span>
+<span class="go">peptide_tokens = result_obj.get_subchain_tokens(chain="P")</span>
+
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">get_ipae</span><span class="p">(</span><span class="n">tokens1</span><span class="o">=</span><span class="n">cdr3b_tokens</span><span class="p">,</span> <span class="n">tokens2</span><span class="o">=</span><span class="n">peptide_tokens</span><span class="p">)</span>
+<span class="go">np.float64(2.59375)</span>
 </pre></div>
 </div>
 </section>
@@ -493,7 +501,7 @@ results are stored as a directory of directories (see <code class="docutils lite
 </pre></div>
 </div>
 <p>Load the ensemble:</p>
-<div class="highlight-pycon notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">ensemble_obj</span> <span class="o">=</span> <span class="n">foldkit</span><span class="o">.</span><span class="n">AF3Ensemble</span><span class="o">.</span><span class="n">load_af3_result</span><span class="p">(</span><span class="s2">&quot;tutorial_example/ensemble_result&quot;</span><span class="p">)</span>
+<div class="highlight-pycon notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">ensemble_obj</span> <span class="o">=</span> <span class="n">foldkit</span><span class="o">.</span><span class="n">AF3Ensemble</span><span class="o">.</span><span class="n">load_af3_result</span><span class="p">(</span><span class="s2">"tutorial_example/ensemble_result"</span><span class="p">)</span>
 <span class="go">100%|████████████████████████████████████████| 20/20 [00:03&lt;00:00,  5.05it/s]</span>
 
 <span class="gp">&gt;&gt;&gt; </span><span class="n">ensemble_obj</span><span class="o">.</span><span class="n">size</span>
@@ -518,13 +526,13 @@ top-ranked structure directly:</p>
 </div>
 <p>You can also get any confidence metric, either per-structure or aggregated
 over the entire ensemble:</p>
-<div class="highlight-pycon notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">ensemble_obj</span><span class="o">.</span><span class="n">get_all_plddt</span><span class="p">(</span><span class="s2">&quot;M&quot;</span><span class="p">)</span>
-<span class="go">{&#39;seed-1_sample-3&#39;: np.float64(78.71985788561527), &#39;seed-2_sample-4&#39;: np.float64(77.89603812824957), ...}</span>
+<div class="highlight-pycon notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">ensemble_obj</span><span class="o">.</span><span class="n">get_all_plddt</span><span class="p">(</span><span class="s2">"M"</span><span class="p">)</span>
+<span class="go">{'seed-1_sample-3': np.float64(78.71985788561527), 'seed-2_sample-4': np.float64(77.89603812824957), ...}</span>
 
-<span class="gp">&gt;&gt;&gt; </span><span class="n">ensemble_obj</span><span class="o">.</span><span class="n">get_ensemble_plddt</span><span class="p">(</span><span class="s2">&quot;M&quot;</span><span class="p">)</span>  <span class="c1"># default: mean over ensemble</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">ensemble_obj</span><span class="o">.</span><span class="n">get_ensemble_plddt</span><span class="p">(</span><span class="s2">"M"</span><span class="p">)</span>  <span class="c1"># default: mean over ensemble</span>
 <span class="go">np.float64(78.2713937608319)</span>
 
-<span class="gp">&gt;&gt;&gt; </span><span class="n">ensemble_obj</span><span class="o">.</span><span class="n">get_ensemble_plddt</span><span class="p">(</span><span class="s2">&quot;M&quot;</span><span class="p">,</span> <span class="n">ensemble_agg</span><span class="o">=</span><span class="nb">max</span><span class="p">)</span>  <span class="c1"># max over ensemble</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">ensemble_obj</span><span class="o">.</span><span class="n">get_ensemble_plddt</span><span class="p">(</span><span class="s2">"M"</span><span class="p">,</span> <span class="n">ensemble_agg</span><span class="o">=</span><span class="nb">max</span><span class="p">)</span>  <span class="c1"># max over ensemble</span>
 <span class="go">np.float64(78.91594800693241)</span>
 </pre></div>
 </div>
@@ -533,11 +541,11 @@ over the entire ensemble:</p>
 <p>Don’t mix up the matrix aggregation (<code class="docutils literal notranslate"><span class="pre">agg</span></code>) with the ensemble
 aggregation (<code class="docutils literal notranslate"><span class="pre">ensemble_agg</span></code>):</p>
 <div class="highlight-pycon notranslate"><div class="highlight"><pre><span></span><span class="go"># max of the plddt matrix, mean over the ensemble</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">ensemble_obj</span><span class="o">.</span><span class="n">get_ensemble_plddt</span><span class="p">(</span><span class="s2">&quot;M&quot;</span><span class="p">,</span> <span class="n">agg</span><span class="o">=</span><span class="nb">max</span><span class="p">,</span> <span class="n">ensemble_agg</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">ensemble_obj</span><span class="o">.</span><span class="n">get_ensemble_plddt</span><span class="p">(</span><span class="s2">"M"</span><span class="p">,</span> <span class="n">agg</span><span class="o">=</span><span class="nb">max</span><span class="p">,</span> <span class="n">ensemble_agg</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">)</span>
 <span class="go">np.float64(98.647)</span>
 
 <span class="go"># mean of the plddt matrix, max over the ensemble</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">ensemble_obj</span><span class="o">.</span><span class="n">get_ensemble_plddt</span><span class="p">(</span><span class="s2">&quot;M&quot;</span><span class="p">,</span> <span class="n">agg</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">,</span> <span class="n">ensemble_agg</span><span class="o">=</span><span class="nb">max</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">ensemble_obj</span><span class="o">.</span><span class="n">get_ensemble_plddt</span><span class="p">(</span><span class="s2">"M"</span><span class="p">,</span> <span class="n">agg</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">,</span> <span class="n">ensemble_agg</span><span class="o">=</span><span class="nb">max</span><span class="p">)</span>
 <span class="go">np.float64(78.91594800693241)</span>
 </pre></div>
 </div>
@@ -558,12 +566,12 @@ aggregation (<code class="docutils literal notranslate"><span class="pre">ensemb
 <p>If you previously exported an AF3 run from the CLI (see below), the result
 directory will contain a <code class="docutils literal notranslate"><span class="pre">.npz</span></code> file instead of JSON files, but loads the
 same way:</p>
-<div class="highlight-pycon notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">foldkit</span><span class="o">.</span><span class="n">AF3Result</span><span class="o">.</span><span class="n">load_compressed_result</span><span class="p">(</span><span class="s2">&quot;tutorial_example/single_result_export&quot;</span><span class="p">)</span>
+<div class="highlight-pycon notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">foldkit</span><span class="o">.</span><span class="n">AF3Result</span><span class="o">.</span><span class="n">load_compressed_result</span><span class="p">(</span><span class="s2">"tutorial_example/single_result_export"</span><span class="p">)</span>
 <span class="go">&lt;foldkit.af3_result.AF3Result object at 0x7fe0bba2a120&gt;</span>
 </pre></div>
 </div>
 <p>Same for an exported ensemble:</p>
-<div class="highlight-pycon notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">foldkit</span><span class="o">.</span><span class="n">AF3Ensemble</span><span class="o">.</span><span class="n">load_compressed_result</span><span class="p">(</span><span class="s2">&quot;tutorial_example/ensemble_result_export&quot;</span><span class="p">)</span>
+<div class="highlight-pycon notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">foldkit</span><span class="o">.</span><span class="n">AF3Ensemble</span><span class="o">.</span><span class="n">load_compressed_result</span><span class="p">(</span><span class="s2">"tutorial_example/ensemble_result_export"</span><span class="p">)</span>
 <span class="go">100%|████████████████████████████████████████| 20/20 [00:00&lt;00:00, 22.16it/s]</span>
 <span class="go">&lt;foldkit.af3_ensemble.AF3Ensemble object at 0x7f3a374ea120&gt;</span>
 </pre></div>
@@ -574,7 +582,7 @@ same way:</p>
 <p>If you exported a result from the AlphaFold Server, e.g. from
 <code class="docutils literal notranslate"><span class="pre">structures/tcr_pmhc_1/</span></code> to <code class="docutils literal notranslate"><span class="pre">structures_compressed/tcr_pmhc_1/</span></code>, load it
 the same way with the <code class="docutils literal notranslate"><span class="pre">from_npz=True</span></code> flag:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">result_obj</span> <span class="o">=</span> <span class="n">foldkit</span><span class="o">.</span><span class="n">AF3Result</span><span class="o">.</span><span class="n">load_result</span><span class="p">(</span><span class="s2">&quot;structures/tcr_pmhc_1/&quot;</span><span class="p">,</span> <span class="n">from_npz</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">result_obj</span> <span class="o">=</span> <span class="n">foldkit</span><span class="o">.</span><span class="n">AF3Result</span><span class="o">.</span><span class="n">load_result</span><span class="p">(</span><span class="s2">"structures/tcr_pmhc_1/"</span><span class="p">,</span> <span class="n">from_npz</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </pre></div>
 </div>
 </section>
@@ -696,7 +704,7 @@ the source directory or directories.</p>
             
             
               
-                <dialog id="pst-secondary-sidebar-modal"></dialog>
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
                 <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
 
 
@@ -749,8 +757,8 @@ the source directory or directories.</p>
   </div>
   
   <!-- Scripts loaded after <body> so the DOM is not blocked -->
-  <script defer src="_static/scripts/bootstrap.js?digest=90905a2f556bf617f1a9"></script>
-<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=90905a2f556bf617f1a9"></script>
+  <script defer src="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
 
   <footer class="bd-footer">
 <div class="bd-footer__inner bd-page-width">
@@ -771,7 +779,6 @@ the source directory or directories.</p>
 
   <p class="sphinx-version">
     Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.0.4.
-    <br/>
   </p>
 </div>
       
@@ -784,7 +791,7 @@ the source directory or directories.</p>
         <div class="footer-item">
 <p class="theme-version">
   <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
-  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.20.0.
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
 </p></div>
       
     </div>
