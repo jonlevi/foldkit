@@ -1,143 +1,79 @@
 # foldkit
 
-foldkit is a Python toolkit for working with and efficiently storing AlphaFold3 (AF3) co-folding results.
+foldkit is a Python toolkit for storing and analysing AlphaFold3 (AF3) co-folding results.
 
 It provides:
 
-🐍 A Python API for easily accessing AF3 confidence metrics and structural ensembles
+- A command-line tool that converts raw AF3 output into a compact `{job_name}.h5` file plus zstd-compressed structure files
+- A Python API for confidence metrics on single structures and across ensembles of seeds and samples
+- Residue-level metrics restricted to a chain, a subsequence, or a list of tokens
 
-🧬 Convenient access to ensemble-level metrics across seeds and samples
+foldkit is particularly useful for large protein–protein and protein–peptide modelling campaigns where hundreds or thousands of AF3 predictions need to be stored and analysed.
 
-📦 An efficient storage format that substantially reduces the size of AF3 output directories
-
-🖥️ A command-line interface (CLI) for converting raw AF3 results into the compressed FoldKit format
-
-
-foldkit is particularly useful for large-scale protein–protein and protein–peptide modeling campaigns where hundreds or thousands of AF3 predictions need to be stored and analyzed.
-
-You can find the full documentation here: https://jonlevi.github.io/foldkit/index.html 
-
-## Storage Efficiency
-
-The primary motivation for FoldKit's storage format is the substantial amount of disk space consumed by AF3 confidence JSON files.
-
-As an initial benchmark, a single AF3 output directory for a four-chain complex occupies approximately:
-
-| Format | Storage |
-|---|---:|
-| Raw AF3 | ~7.8 MB |
-| FoldKit | ~1.9 MB |
-
-This corresponds to approximately a **4× reduction in storage** for a single prediction.
-
-The savings become much more substantial for large co-folding campaigns.
-
-For example, consider a dataset containing:
-
-- ~1,000 complexes
-- 4 seeds per complex
-- 5 samples per seed
-- 20,000 total predictions
-
-The total storage requirement is approximately:
-
-```text
-Raw AF3       157 GB
-FoldKit        38 GB
-              ───────
-Savings       119 GB
-```
-
-The storage advantage becomes increasingly important as both **ensemble size** and **dataset size** increase.
+Full documentation: <https://jonlevi.github.io/foldkit/index.html>
 
 ## Installation
-`pip install foldkit`
+
+Install the released version from PyPI:
+
+```bash
+pip install foldkit
+```
+
+Alternatively, install the current development version from GitHub:
+
+```bash
+pip install git+https://github.com/jonlevi/foldkit.git
+```
 
 ### Bash autocompletion
-FoldKit's CLI supports Bash autocompletion through `argcomplete`.
 
-To enable it:
+The CLI supports Bash autocompletion through `argcomplete`.
 
-`activate-global-python-argcomplete`
+```bash
+activate-global-python-argcomplete
+```
 
-On shared systems where you do not have permission to modify the system-wide configuration:
+On shared systems where you can't modify the system-wide configuration:
 
-`activate-global-python-argcomplete --user` 
+```bash
+activate-global-python-argcomplete --user
+```
 
 You may need to restart your shell after enabling autocompletion.
 
-## Tutorial
+## Command-line interface
 
-### Export AlphaFold3 results (CLI)
+foldkit has one command, `export`. It detects whether the input is a local AF3 result or an AF3 Server result and exports it accordingly.
 
-FoldKit has one CLI command, `foldkit export`. It infers the AF3 output type
-(local package version or webserver) automatically.
-
-```console
-$ foldkit export -h
+```text
 usage: foldkit export [-h] -i INPUT_DIRECTORY -o OUTPUT_DIRECTORY
                       [--overwrite] [--verify] [--delete]
 ```
 
-| Flag | Description |
+| Option | Description |
 | --- | --- |
-| `-i`, `--input-directory` | AF3 result directory (or `.zip`) with the seed/sample subdirectories, or the webserver output files |
-| `-o`, `--output-directory` | Where to write the compressed result (created if missing) |
-| `--overwrite` | Overwrite existing output |
-| `--verify` | Verify the compressed output against the original files |
-| `--delete` | Delete the original files after a successful export |
+| `-i`, `--input-directory` | AF3 result directory or `.zip` file containing the seed/sample subdirectories, or AF3 Server output files |
+| `-o`, `--output-directory` | Directory to write the compressed result to (created if missing) |
+| `--overwrite` | Overwrite existing output in the output directory |
+| `--verify` | Check the compressed output against the original files |
+| `--delete` | Delete the original result files after a successful export. The input JSON (`*_data.json` or `*_job_request.json`) is kept |
 
-```console
-$ foldkit export -i tutorial_example/ensemble_result -o tutorial_example/ensemble_result_h5
-$ foldkit export -i tutorial_example/ensemble_result -o tutorial_example/ensemble_result_h5 --verify
-$ foldkit export -i tutorial_example/ensemble_result -o tutorial_example/ensemble_result_h5 --verify --delete
-```
-
-> **Warning:** `--delete` permanently removes the original files. Use it with
-> `--verify`, and avoid it on the first run over a new dataset.
-
-#### Batch export
-
-The CLI exports one result at a time. To export many, run it once per directory
-from a job array. Example Slurm script (`export.sh`):
+Examples:
 
 ```bash
-#!/bin/bash
-#SBATCH --job-name=export-parallel
-#SBATCH --partition=<partition>
-#SBATCH --ntasks=1
-#SBATCH --cpus-per-task=1
-#SBATCH --mem=18G
-#SBATCH --output=logs/%x_%A_%a.out
-
-top_dir=/path/to/results      # directory containing one subdirectory per result
-out_dir=/path/to/output       # where the compressed results will be written
-
-# Pick the Nth subdirectory for this array task
-input_directory=$(ls -1 "${top_dir}" | sed -n "${SLURM_ARRAY_TASK_ID}p")
-
-foldkit export \
-    -i "${top_dir}/${input_directory}" \
-    -o "${out_dir}/${input_directory}" \
-    --verify --delete --overwrite
+foldkit export -i tutorial_example/ensemble_result -o tutorial_example/ensemble_result_h5
+foldkit export -i tutorial_example/ensemble_result -o tutorial_example/ensemble_result_h5 --verify
+foldkit export -i tutorial_example/ensemble_result -o tutorial_example/ensemble_result_h5 --verify --delete
 ```
 
-Edit `<partition>`, `top_dir` and `out_dir`, then submit one task per result:
+> **Warning:** `--delete` removes the original result files. Use it together with `--verify`, and avoid it on the first run over a new dataset.
 
-```console
-$ mkdir -p logs
-$ sbatch --array=1-$(ls -1 /path/to/results | wc -l) export.sh
-```
+To export many results in parallel, run `foldkit export` once per result directory from a Slurm job array, GNU `parallel`, or a shell loop. The tutorial includes a Slurm example.
 
-Add `%20` to the range (e.g. `--array=1-100%20`) to limit concurrent tasks, and
-set `--mem` from the peak memory of a test export. The same pattern works with
-other schedulers, GNU `parallel`, or a shell loop: call `foldkit export` once
-per input directory.
+## Python API
 
-### Analyze results (Python API)
-
-A TCR complex with chains `["A", "B", "M", "P"]` (TCR alpha, TCR beta, MHC
-alpha, peptide) is included in `tutorial_example/ensemble_result_h5`.
+### Load an exported result
 
 ```python
 import foldkit
@@ -145,10 +81,14 @@ import foldkit
 result_obj = foldkit.load("tutorial_example/ensemble_result_h5")
 ```
 
-For each metric there are two methods:
+`foldkit.load` reads `{job_name}.h5` and the `*_model.cif.zst` files from the same directory. If the directory contains more than one `.h5` file, pass `job_name=`.
+
+Each metric has two methods:
 
 - `get_all_<metric>`: one value per ensemble member (seed/sample pair)
-- `get_ensemble_<metric>`: a single value aggregated across members
+- `get_ensemble_<metric>`: one value aggregated across all members
+
+### Inspect the ensemble
 
 ```pycon
 >>> result_obj.chains
@@ -160,123 +100,152 @@ For each metric there are two methods:
 >>> result_obj.get_top_ranked_member()
 (1, 0)
 
->>> result_obj.get_all_ptm()  # global pTM for each member
-{'seed-1_sample-0': np.float32(0.81), 'seed-1_sample-1': np.float32(0.8), ...}
-
->>> result_obj.get_all_plddt("P")  # mean peptide pLDDT, per member
-{'seed-1_sample-0': np.float32(95.34653), 'seed-1_sample-1': np.float32(95.32768), ...}
-
->>> result_obj.get_ensemble_plddt("P")  # mean over the ensemble
-np.float32(95.310776)
-
->>> result_obj.get_ensemble_plddt("P", ensemble_agg=max)  # best member
-np.float32(95.4584)
-
->>> result_obj.get_ensemble_ipae(chain1="B", chain2="P", agg=min, ensemble_agg=max)
-np.float32(1.4)
-
->>> result_obj.get_ensemble_ipsae(chain1="B", chain2="P", ensemble_agg=max)
-np.float64(0.3052008280575055)
+>>> result_obj.af3_ranking_scores  # ranking score of every member
+{'seed-1_sample-0': ..., 'seed-1_sample-1': ..., ...}
 ```
 
-`ipsae` follows the definition from [IPSAE](https://github.com/DunbrackLab/IPSAE).
+### Compute metrics
 
-#### Choosing aggregations
+```pycon
+>>> result_obj.get_all_ptm()  # global pTM for each member
+{'seed-1_sample-0': ..., 'seed-1_sample-1': ..., ...}
 
-- `agg`: how to aggregate values *within* one member (e.g. a chain-pair PAE submatrix)
-- `ensemble_agg`: how to aggregate *across* members (seeds and samples)
+>>> result_obj.get_all_plddt("P")  # mean pLDDT over chain P, per member
+{'seed-1_sample-0': ..., 'seed-1_sample-1': ..., ...}
 
-Both default to the mean.
+>>> result_obj.get_ensemble_plddt("P")  # mean across members
+...
 
-#### Available metrics
+>>> result_obj.get_ensemble_plddt("P", ensemble_agg=max)  # best member
+...
 
-Each is available as `get_all_<metric>` and `get_ensemble_<metric>`:
+>>> result_obj.get_ensemble_ipae(chain1="B", chain2="P", agg=min, ensemble_agg=max)
+...
 
-| Metric | Description |
-| --- | --- |
-| `plddt` | Per-atom pLDDT, optionally restricted to a chain or atoms |
-| `pae` | Predicted aligned error, optionally restricted to a chain or tokens |
-| `ipae` | Interface PAE between two chains (or two token lists) |
-| `ptm` | Global or per-chain pTM |
-| `iptm` | Global or per-chain-pair ipTM |
-| `contact_probs` | Contact probabilities between two chains (or two token lists) |
-| `ipsae` | ipSAE (see [IPSAE](https://github.com/DunbrackLab/IPSAE)) |
+>>> result_obj.get_ensemble_ipsae(chain1="B", chain2="P", ensemble_agg=max)
+...
+```
 
+> **Note:** `ipsae` follows the definition from [IPSAE](https://github.com/DunbrackLab/IPSAE). It reads the `.cif.zst` structure files, so they must be in the same directory as the `.h5` file.
 
----
+### Choose aggregations
 
-# Contributing
+Two aggregation functions control how values are collapsed:
 
-Always contribute on a feature branch with a clean pull from the main branch:
+- `agg`: aggregates the values *within* one member, for example the entries of the B–P interface PAE block.
+- `ensemble_agg`: aggregates *across* members (seeds and samples).
+
+Both default to the mean. This takes the maximum PAE entry within each member's B–P block, then averages across the ensemble:
+
+```pycon
+>>> result_obj.get_ensemble_ipae(chain1="B", chain2="P", agg=max)
+...
+```
+
+### Restrict metrics to a subsequence
+
+Residue-level metrics (`plddt`, `pae`, `ipae`, `contact_probs`) can be restricted to a subsequence of a chain.
+
+```pycon
+>>> result_obj.get_all_plddt(chain="A", subsequence="CAAS")
+{'seed-1_sample-0': ..., 'seed-1_sample-1': ..., ...}
+
+>>> result_obj.get_ensemble_ipae(
+...     chain1="B", chain2="P", subsequence1="CAAS", subsequence2="NLV"
+... )
+...
+```
+
+A subsequence must occur **exactly once** in its chain. If it occurs more than once, foldkit raises a `ValueError` that explains how to continue.
+
+### Use a repeated subsequence
+
+To use a subsequence that occurs more than once, pass its token indices instead. `get_subchain_tokens` returns the tokens for a chosen occurrence (`subchain_num` is 1-indexed):
+
+```pycon
+>>> b_tokens = result_obj.get_subchain_tokens("B", "CAAS")
+>>> p_tokens = result_obj.get_subchain_tokens("P", "NLV", subchain_num=2)
+
+>>> result_obj.get_ensemble_ipae(tokens1=b_tokens, tokens2=p_tokens)
+...
+```
+
+Pair metrics take either chains or tokens, not both. For `plddt`, pass atom indices with `atoms=` instead of `tokens=`.
+
+### Available metrics
+
+Each metric is available as `get_all_<metric>` and `get_ensemble_<metric>`.
+
+| Metric | Description | Restrict with |
+| --- | --- | --- |
+| `plddt` | Per-atom pLDDT | `chain`, `atoms`, `subsequence` |
+| `pae` | Predicted aligned error | `chain`, `tokens`, `subsequence` |
+| `ipae` | Interface PAE between two chains | `chain1`/`chain2`, `tokens1`/`tokens2`, `subsequence1`/`subsequence2` |
+| `ptm` | Global or per-chain pTM | `chain` |
+| `iptm` | Global or per-chain-pair ipTM | `chain1`/`chain2` |
+| `contact_probs` | Contact probabilities between two chains | `chain1`/`chain2`, `tokens1`/`tokens2`, `subsequence1`/`subsequence2` |
+| `ipsae` | ipSAE, see [IPSAE](https://github.com/DunbrackLab/IPSAE) | `chain1`/`chain2`, `pae_cutoff`, `d0` |
+
+### Stored precision
+
+The compressed format is lossy for the largest arrays. Values are read back as follows:
+
+- pAE: stored to within 0.05, rounded to 1 decimal place on read
+- pLDDT and contact probabilities: stored to within 0.005, rounded to 2 decimal places on read
+
+Confidence values are unaffected otherwise: pTM, ipTM, and ranking scores are stored exactly.
+
+## Contributing
+
+Always contribute on a feature branch, starting from a clean pull of `main`:
+
 ```bash
 git checkout -b <descriptive name>
 ```
 
-Now make any of your changes.
-
-Run python black:
+Make your changes, then format and test:
 
 ```bash
 black .
-```
-
-If you haven't already, install the dev dependencies:
-
-```bash
 pip install -e ".[dev]"
+PYTHONPATH=src python -m pytest tests/ -q
 ```
 
-Run the test suite:
+### Build the documentation
 
-```bash
-PYTHONPATH=src python -m pytest tests/ -vvv
-```
+The documentation is built with Sphinx and deployed from `main` on merge.
 
-## Build the Documentation
+1. Build locally to check it:
 
-FoldKit documentation is built using Sphinx and deployed from main through the `gh-pages` branch.
+   ```bash
+   cd docs
+   make html
+   cd ..
+   ```
 
-### 1. Build the HTML documentation to test it
+2. Commit and push your branch:
 
-```bash
-cd docs
-make html
-cd ..
-```
+   ```bash
+   git add .
+   git commit -m "Update docs"
+   git push -u origin <branch name>
+   ```
 
+   If the remote branch already exists, use `git push`.
 
-### 2. Commit the changes
+3. Open a pull request, review it, and merge.
 
-```bash
-git add .
-git commit -m "Update docs"
-```
+4. Check the Actions tab to confirm the post-merge deployment succeeded.
 
-### 3. Push to GitHub
+### Build and publish the package
 
-```bash
-git push -u origin <branch name>
-```
-or if the remote branch exists already:
-
-```bash
-git push
-```
-
-### 4. Make a Pull Request. Review and Merge
-
-
-### 5. Check Actions tab to make sure post-merge deploy of documentation page was successful
-
-## Build the package
-
-From a new pull of main with the changes, with the version number updated, run:
+From a fresh pull of `main` with the version number updated:
 
 ```bash
 python -m build
 ```
 
-## Publish to PyPI
+To publish to PyPI:
 
 ```bash
 pip install --upgrade build twine
