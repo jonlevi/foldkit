@@ -23,6 +23,7 @@ dependencies = [
     "h5py",
     "hdf5plugin",
     "typing-extensions>=4.4.0",
+    "zstandard"
 ]
 
 [project.optional-dependencies]
