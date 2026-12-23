@@ -1,26 +1,29 @@
 Installation
 ============
- 
-FoldKit can be installed from PyPI.
- 
-Installing from PyPI
----------------------
- 
+
+Install from PyPI:
+
 .. code-block:: bash
- 
+
     pip install foldkit
- 
-Once installed, verify it by importing FoldKit in Python:
- 
-.. code-block:: python
- 
-    >>> import foldkit
-    >>> foldkit.__version__
-    '0.1.3'
- 
-Upgrading
----------
- 
+
+Once installed, verify it with the CLI:
+
 .. code-block:: bash
- 
-    pip install --upgrade foldkit
+
+    foldkit -h
+
+Example output:
+
+.. code-block:: text
+
+    usage: foldkit [-h] {export} ...
+
+    Toolkit for working with and storing AlphaFold3 results.
+
+    positional arguments:
+      {export}
+        export    Export an AlphaFold3 result to compressed format.
+
+    options:
+      -h, --help  show this help message and exit
