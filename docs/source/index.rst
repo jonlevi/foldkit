@@ -22,13 +22,13 @@ compressing large result directories down to a fraction of their size.
         :link: tutorial
         :link-type: doc
  
-        Walk through loading single structures, ensembles, and the CLI.
+        Walk through exporting and loading data.
  
     .. grid-item-card:: API Reference
         :link: api
         :link-type: doc
  
-        Full documentation for ``AF3Result``, ``AF3Ensemble``, and the CLI.
+        Full documentation for python API.
  
     .. grid-item-card:: GitHub
         :link: https://github.com/jonlevi/foldkit
@@ -67,12 +67,10 @@ Quick example
  
     import foldkit
  
-    result = foldkit.AF3Result.load_af3_result("tutorial_example/single_result")
-    result.get_ptm()                          # mean global PTM
-    result.get_ipae(chain1="B", chain2="P")    # interface PAE between two chains
+    result_obj = foldkit.load("tutorial_example/ensemble_result_h5")
+    result_obj.get_ensemble_ipae(chain1="B", chain2="P")
  
-See the :doc:`tutorial` for the full walkthrough, including ensembles and the
-command-line interface.
+See the :doc:`tutorial` for the full walkthrough.
  
 .. toctree::
    :maxdepth: 2

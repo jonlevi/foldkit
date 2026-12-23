@@ -1,6 +1,4 @@
-from .af3_result import AF3Result
-from .af3_ensemble import AF3Ensemble
-from .storage import save_af3_result
+from .ensemble import load
 
-__all__ = ["AF3Result", "AF3Ensemble", "save_af3_result"]
-__version__ = "1.0.2"
+__all__ = ["load"]
+__version__ = "2.0.1"
