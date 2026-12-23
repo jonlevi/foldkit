@@ -144,17 +144,15 @@ Both default to the mean. This takes the maximum PAE entry within each member's 
 
 ### Restrict metrics to a subsequence
 
-Residue-level metrics (`plddt`, `pae`, `ipae`, `contact_probs`) can be restricted to a subsequence of a chain.
+Residue-level metrics (``plddt``, ``pae``, ``ipae``, ``contact_probs``) can be restricted to a subsequence of a chain, like the CDR3 of the alpha chain for example:
 
 ```pycon
->>> result_obj.get_all_plddt(chain="A", subsequence="CAAS")
-{'seed-1_sample-0': ..., 'seed-1_sample-1': ..., ...}
-
->>> result_obj.get_ensemble_ipae(
-...     chain1="B", chain2="P", subsequence1="CAAS", subsequence2="NLV"
-... )
-...
-```
+>>> result_obj.get_ensemble_plddt(chain="A", subsequence="CAMRGDSSYKLIF")
+np.float32(94.70572)
+>>> result_obj.get_ensemble_ipae(chain1="A", subsequence1="CAMRGDSSYKLIF",chain2="P")
+np.float32(2.671077)
+>>> result_obj.get_ensemble_ipae(chain1="A", subsequence1="CAMRGDSSYKLIF",chain2="P",subsequence2="GPD")
+np.float32(2.3644872)
 
 A subsequence must occur **exactly once** in its chain. If it occurs more than once, foldkit raises a `ValueError` that explains how to continue.
 
@@ -186,14 +184,6 @@ Each metric is available as `get_all_<metric>` and `get_ensemble_<metric>`.
 | `contact_probs` | Contact probabilities between two chains | `chain1`/`chain2`, `tokens1`/`tokens2`, `subsequence1`/`subsequence2` |
 | `ipsae` | ipSAE, see [IPSAE](https://github.com/DunbrackLab/IPSAE) | `chain1`/`chain2`, `pae_cutoff`, `d0` |
 
-### Stored precision
-
-The compressed format is lossy for the largest arrays. Values are read back as follows:
-
-- pAE: stored to within 0.05, rounded to 1 decimal place on read
-- pLDDT and contact probabilities: stored to within 0.005, rounded to 2 decimal places on read
-
-Confidence values are unaffected otherwise: pTM, ipTM, and ranking scores are stored exactly.
 
 ## Contributing
 

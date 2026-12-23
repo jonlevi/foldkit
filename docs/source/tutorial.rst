@@ -1,41 +1,22 @@
 Tutorial
 ========
 
-This tutorial covers basic usage of FoldKit, including the **command-line
-interface (CLI)** for exporting AlphaFold3 results and the **Python API** for
-analyzing them.
+This tutorial covers basic usage of FoldKit: the **command-line interface
+(CLI)** for exporting AlphaFold3 results, and the **Python API** for analysing
+them.
 
 CLI tutorial
 ------------
 
-The FoldKit CLI has one command, ``export``. It infers the AF3 output type
-(local package version or webserver) automatically and exports accordingly.
+The FoldKit CLI has one command, ``export``. It detects whether the input is a
+local AF3 result or an AF3 Server result and exports it accordingly.
 
 .. code-block:: console
 
     $ foldkit export -h
-    usage: foldkit export [-h] -i INPUT_DIRECTORY -o OUTPUT_DIRECTORY
-                          [--overwrite] [--verify] [--delete]
 
-    Export one AlphaFold3 result directory (all seeds and samples) into
-    compressed format: confidences are merged into a single confidences.h5,
-    and each model .cif is compressed with zstd.
-
-    options:
-      -h, --help            show this help message and exit
-      -i, --input-directory INPUT_DIRECTORY
-                            AF3 result directory (or .zip) containing the
-                            seed/sample subdirectories, or the webserver
-                            output files.
-      -o, --output-directory OUTPUT_DIRECTORY
-                            Directory to write the compressed result to
-                            (created if missing).
-      --overwrite           Overwrite existing output in the output directory.
-      --verify              Verify the compressed output against the original
-                            files.
-      --delete              Delete the original files after a successful
-                            export. Note: the copy of the input data.json may
-                            be deleted permanently.
+Paste the output of ``foldkit export -h`` here after the help text changes, so
+the line wrapping matches your terminal.
 
 Examples:
 
@@ -47,14 +28,15 @@ Examples:
 
 .. warning::
 
-   ``--delete`` permanently removes the original files. Use it together with
-   ``--verify``, and avoid it on the first run over a new dataset.
+   ``--delete`` removes the original result files. Use it together with
+   ``--verify``, and avoid it on the first run over a new dataset. Any inputs not saved in the h5 or cif files (like the input
+   JSON ``*_data.json`` or ``*_job_request.json``) are kept.
 
 Batch export of many results
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 The CLI exports one result at a time. To export many, run it once per
-directory from a job array (or any other parallelization tool). Here is an
+directory from a job array or any other parallelisation tool. Here is an
 example Slurm script, saved as ``export.sh``:
 
 .. code-block:: bash
@@ -78,8 +60,8 @@ example Slurm script, saved as ``export.sh``:
         -o "${out_dir}/${input_directory}" \
         --verify --delete --overwrite
 
-Edit ``<partition>``, ``top_dir`` and ``out_dir``, then submit one array task
-per result directory:
+Edit ``<partition>``, ``top_dir`` and ``out_dir``. Create the ``logs``
+directory first, then submit one array task per result directory:
 
 .. code-block:: console
 
@@ -88,42 +70,42 @@ per result directory:
 
 .. tip::
 
-   Add ``%20`` to the array range (e.g. ``--array=1-100%20``) to limit how many
-   tasks run at once. Set ``--mem`` from the peak memory of a test export of
-   one of your results. Check failed tasks with
-   ``sacct -j <jobid> --format=JobID,State,MaxRSS,Elapsed``.
+   Add a concurrency limit to the array range (for example
+   ``--array=1-100%20``) to limit how many tasks run at once. Set ``--mem``
+   from the peak memory of a test export of one of your results. Check failed
+   tasks with ``sacct -j <jobid> --format=JobID,State,MaxRSS,Elapsed``.
 
-The same pattern works on other schedulers (e.g. LSF job arrays, GNU
-``parallel``, or a plain shell loop): call ``foldkit export`` once per input
-directory.
+The same pattern works on other schedulers (LSF job arrays, GNU ``parallel``,
+or a shell loop): call ``foldkit export`` once per input directory.
 
 Python API usage
 ----------------
 
-Load a compressed result
-~~~~~~~~~~~~~~~~~~~~~~~~
+Load an exported result
+~~~~~~~~~~~~~~~~~~~~~~~
 
-First, export your results with the CLI as shown above. For example, a TCR
-complex with four chains ``["A", "B", "M", "P"]`` (TCR alpha, TCR beta, MHC
-alpha, peptide) is stored in ``tutorial_example/ensemble_result_h5`` (see
-``tutorial_example`` in the repo).
+Export your results with the CLI first, as shown above. The example TCR
+complex has four chains, ``A`` (TCR alpha), ``B`` (TCR beta), ``M`` (MHC
+alpha) and ``P`` (peptide). Its exported result is in
+``tutorial_example/ensemble_result_h5``.
 
-Load it:
-
-.. code-block:: python
+.. code-block:: pycon
 
     import foldkit
 
     result_obj = foldkit.load("tutorial_example/ensemble_result_h5")
 
-The returned object exposes the confidence metadata and can compute statistics
-for each member of the ensemble (one member per seed/sample pair), or
-aggregated over the whole ensemble. For each metric there are two methods:
+``foldkit.load`` reads ``{job_name}.h5`` and the ``*_model.cif.zst`` files in
+the same directory. If the directory contains more than one ``.h5`` file, pass
+``job_name=``.
 
-- ``get_all_<metric>``: one value per ensemble member
-- ``get_ensemble_<metric>``: a single value aggregated across members
+Each metric has two methods:
 
-Inspecting the ensemble:
+- ``get_all_<metric>``: one value per ensemble member (seed/sample pair)
+- ``get_ensemble_<metric>``: one value aggregated across all members
+
+Inspecting the ensemble
+~~~~~~~~~~~~~~~~~~~~~~~
 
 .. code-block:: pycon
 
@@ -147,20 +129,20 @@ Computing metrics:
     >>> result_obj.get_all_ptm()  # global pTM for each member
     {'seed-1_sample-0': np.float32(0.81), 'seed-1_sample-1': np.float32(0.8), ...}
 
-    >>> result_obj.get_all_plddt("P")  # mean pLDDT over the peptide chain, per member
+    >>> result_obj.get_all_plddt("P")  # mean pLDDT over chain P, per member
     {'seed-1_sample-0': np.float32(95.34653),
      'seed-1_sample-1': np.float32(95.32768), ...}
 
-    >>> result_obj.get_ensemble_plddt("P")  # mean of the values above
+    >>> result_obj.get_ensemble_plddt("P")  # mean across members
     np.float32(95.310776)
 
-    >>> result_obj.get_ensemble_plddt("P", ensemble_agg=max)  # best member
+    >>> result_obj.get_ensemble_plddt("P", ensemble_agg=np.max)  # max across members
     np.float32(95.4584)
 
-    >>> result_obj.get_ensemble_ipae(chain1="B", chain2="P", agg=min, ensemble_agg=max)
+    >>> result_obj.get_ensemble_ipae(chain1="B", chain2="P", agg=min, ensemble_agg=np.max)
     np.float32(1.4)
 
-    >>> result_obj.get_ensemble_ipsae(chain1="B", chain2="P", ensemble_agg=max)
+    >>> result_obj.get_ensemble_ipsae(chain1="B", chain2="P", ensemble_agg=np.max)
     np.float64(0.3052008280575055)
 
 .. note::
@@ -173,9 +155,9 @@ Choosing aggregations
 
 Two different aggregation functions control how values are collapsed:
 
-- ``agg``: how to aggregate the values *within* one member (for example, the
-  entries of a chain-pair PAE submatrix).
-- ``ensemble_agg``: how to aggregate *across* ensemble members (seeds and
+- ``agg``: aggregates the values *within* one member, for example the entries
+  of the B–P interface PAE block.
+- ``ensemble_agg``: aggregates *across* ensemble members (seeds and
   samples).
 
 Both default to the mean. For example, this takes the maximum PAE entry within
@@ -183,31 +165,77 @@ each member's B-P submatrix, then averages over the ensemble:
 
 .. code-block:: pycon
 
-    >>> result_obj.get_ensemble_ipae(chain1="B", chain2="P", agg=max)
+    >>> result_obj.get_ensemble_ipae(chain1="B", chain2="P", agg=np.max)
+
+
+Restricting metrics to a subsequence
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Residue-level metrics (``plddt``, ``pae``, ``ipae``, ``contact_probs``) can be
+restricted to a subsequence of a chain, like the CDR3 of the alpha chain for example:
+
+.. code-block:: pycon
+
+  >>> result_obj.get_ensemble_plddt(chain="A", subsequence="CAMRGDSSYKLIF")
+  np.float32(94.70572)  
+
+  >>> result_obj.get_ensemble_ipae(chain1="A", subsequence1="CAMRGDSSYKLIF",chain2="P")
+  np.float32(2.671077)
+
+  >>> result_obj.get_ensemble_ipae(chain1="A", subsequence1="CAMRGDSSYKLIF",chain2="P",subsequence2="GPD")
+  np.float32(2.3644872)
+
+A subsequence must occur **exactly once** in its chain. If it occurs more than
+once, FoldKit raises a ``ValueError`` that explains how to continue.
+
+Using a repeated subsequence
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+To use a subsequence that occurs more than once, pass its token indices
+instead. ``get_subchain_tokens`` returns the tokens for a chosen occurrence
+(``subchain_num`` is 1-indexed):
+
+.. code-block:: pycon
+
+    >>> b_tokens = result_obj.get_subchain_tokens("B", "CAAS")
+    >>> p_tokens = result_obj.get_subchain_tokens("P", "NLV", subchain_num=2)
+
+    >>> result_obj.get_ensemble_ipae(tokens1=b_tokens, tokens2=p_tokens)
+    ...
+
+Pair metrics take either chains or tokens, not both. For ``plddt``, pass atom
+indices with ``atoms=`` instead of ``tokens=``.
 
 Available metrics
 ~~~~~~~~~~~~~~~~~
 
-Each metric below is available as ``get_all_<metric>`` and
-``get_ensemble_<metric>``.
+Each metric is available as ``get_all_<metric>`` and ``get_ensemble_<metric>``.
 
 .. list-table::
    :header-rows: 1
-   :widths: 25 75
+   :widths: 20 40 40
 
    * - Metric
      - Description
+     - Restrict with
    * - ``plddt``
-     - Per-atom pLDDT, optionally restricted to a chain or atoms
+     - Per-atom pLDDT
+     - ``chain``, ``atoms``, ``subsequence``
    * - ``pae``
-     - Predicted aligned error, optionally restricted to a chain or tokens
+     - Predicted aligned error
+     - ``chain``, ``tokens``, ``subsequence``
    * - ``ipae``
-     - Interface PAE between two chains (or two token lists)
+     - Interface PAE between two chains
+     - ``chain1``/``chain2``, ``tokens1``/``tokens2``, ``subsequence1``/``subsequence2``
    * - ``ptm``
      - Global or per-chain pTM
+     - ``chain``
    * - ``iptm``
      - Global or per-chain-pair ipTM
+     - ``chain1``/``chain2``
    * - ``contact_probs``
-     - Contact probabilities between two chains (or two token lists)
+     - Contact probabilities between two chains
+     - ``chain1``/``chain2``, ``tokens1``/``tokens2``, ``subsequence1``/``subsequence2``
    * - ``ipsae``
      - ipSAE (see `IPSAE <https://github.com/DunbrackLab/IPSAE>`_)
+     - ``chain1``/``chain2``, ``pae_cutoff``, ``d0``
