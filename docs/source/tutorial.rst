@@ -139,7 +139,7 @@ Computing metrics:
     >>> result_obj.get_ensemble_plddt("P", ensemble_agg=np.max)  # max across members
     np.float32(95.4584)
 
-    >>> result_obj.get_ensemble_ipae(chain1="B", chain2="P", agg=min, ensemble_agg=np.max)
+    >>> result_obj.get_ensemble_ipae(chain1="B", chain2="P", agg=np.min, ensemble_agg=np.max)
     np.float32(1.4)
 
     >>> result_obj.get_ensemble_ipsae(chain1="B", chain2="P", ensemble_agg=np.max)

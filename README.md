@@ -1,14 +1,19 @@
 # foldkit
 
-foldkit is a Python toolkit for storing and analysing AlphaFold3 (AF3) co-folding results.
+foldkit is a Python toolkit for storing and analysing AlphaFold3 (AF3) co-folding results. 
 
-It provides:
+## Citation
+If you use foldkit, please cite our work: 
+Levine, Jonathan A., et al. "FoldKit: A Python library for efficient storage and retrieval of co-folding predictions." arXiv preprint arXiv:2608.28788 (2026).
+<https://arxiv.org/abs/2608.28788>
 
-- A command-line tool that converts raw AF3 output into a compact `{job_name}.h5` file plus zstd-compressed structure files
-- A Python API for confidence metrics on single structures and across ensembles of seeds and samples
-- Residue-level metrics restricted to a chain, a subsequence, or a list of tokens
+## What is FoldKit?
+FoldKit provides:
+- A command-line tool that converts raw AF3 output into a compact, space-efficient storage format, even more compressed than standard off-the-shelf tools like gzip or zstd.
+- A Python API for analyzing confidence metrics for co-folding predictions, and aggregations across ensembles of seeds and samples
+- Easily accessible residue-level metrics restricted to a chain(s), a subsequence(s), or a list of tokens
 
-foldkit is particularly useful for large protein–protein and protein–peptide modelling campaigns where hundreds or thousands of AF3 predictions need to be stored and analysed.
+foldkit is particularly useful for large protein–protein and protein–peptide modelling campaigns where hundreds or thousands of AF3 predictions need to be stored and analyzed.
 
 Full documentation: <https://jonlevi.github.io/foldkit/index.html>
 
@@ -116,13 +121,13 @@ Each metric has two methods:
 >>> result_obj.get_ensemble_plddt("P")  # mean across members
 ...
 
->>> result_obj.get_ensemble_plddt("P", ensemble_agg=max)  # best member
+>>> result_obj.get_ensemble_plddt("P", ensemble_agg=np.max)  # max over members
 ...
 
->>> result_obj.get_ensemble_ipae(chain1="B", chain2="P", agg=min, ensemble_agg=max)
+>>> result_obj.get_ensemble_ipae(chain1="B", chain2="P", agg=np.min, ensemble_agg=np.min) # min over matrix, min over members
 ...
 
->>> result_obj.get_ensemble_ipsae(chain1="B", chain2="P", ensemble_agg=max)
+>>> result_obj.get_ensemble_ipsae(chain1="B", chain2="P", ensemble_agg=np.max)
 ...
 ```
 
