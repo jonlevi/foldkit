@@ -52,7 +52,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.2" />
+  <meta name="docsearch:version" content="2.0.1" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -412,25 +412,33 @@
                   
   <h1>Source code for foldkit.af3_ensemble</h1><div class="highlight"><pre>
 <span></span><span class="sd">"""</span>
-<span class="sd">foldkit.core</span>
+<span class="sd">foldkit.af3_ensemble</span>
 <span class="sd">Core object for an ensemble of multiple AlphaFold3 results, with the same sequence but varying seeds/samples</span>
 
 <span class="sd">Features:</span>
-<span class="sd">- Load Ensemble of AF3 results from directory of multiple results.</span>
-<span class="sd">- Interface for aggregation of results across the ensemble</span>
+<span class="sd">- Load an ensemble from the compressed .h5 backend ({job_name}.h5 + model .cif.zst).</span>
+<span class="sd">- Interface for global and local confidence metrics (including ipSAE) per</span>
+<span class="sd">  member, and for aggregation of results across the ensemble</span>
+<span class="sd">- Residue-level metrics (pae, ipae, contact probs, plddt) can be restricted to a</span>
+<span class="sd">  subsequence of a chain, e.g. subsequence='CAAS'</span>
 <span class="sd">"""</span>
 
-<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Optional</span><span class="p">,</span> <span class="n">Callable</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">io</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Optional</span>
+
 <span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
 <span class="kn">import</span><span class="w"> </span><span class="nn">pandas</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">pd</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">tqdm</span><span class="w"> </span><span class="kn">import</span> <span class="n">tqdm</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">zstandard</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">zstd</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">.af3_result</span><span class="w"> </span><span class="kn">import</span> <span class="n">AF3Result</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.ipsae</span><span class="w"> </span><span class="kn">import</span> <span class="n">ipsae</span><span class="p">,</span> <span class="n">read_pdb</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.af3_h5read</span><span class="w"> </span><span class="kn">import</span> <span class="n">AF3H5</span>
 
-<span class="n">SEED_SAMPLE_REGEX</span> <span class="o">=</span> <span class="sa">r</span><span class="s2">"seed-(\d+)_sample-(\d+)"</span>
+<span class="n">Member</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span>  <span class="c1"># (seed, sample)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">member_key</span><span class="p">(</span><span class="n">seed</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">sample</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+    <span class="k">return</span> <span class="sa">f</span><span class="s2">"seed-</span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span><span class="si">}</span><span class="s2">_sample-</span><span class="si">{</span><span class="nb">int</span><span class="p">(</span><span class="n">sample</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
 
 
 <div class="viewcode-block" id="AF3Ensemble">
@@ -440,117 +448,529 @@
 <div class="viewcode-block" id="AF3Ensemble.__init__">
 <a class="viewcode-back" href="../../generated/foldkit.af3_ensemble.AF3Ensemble.html#foldkit.af3_ensemble.AF3Ensemble.__init__">[docs]</a>
     <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
-        <span class="c1"># store individual results mapped by seed/sample name</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">af3_results</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="n">AF3Result</span><span class="p">]</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">()</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">af3_ranking_scores</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">h5</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">AF3H5</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">seeds</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">samples</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">size</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
         <span class="bp">self</span><span class="o">.</span><span class="n">chains</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">af3_ranking_scores</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="nb">dict</span><span class="p">()</span>
+
+        <span class="c1"># Shared across all members (the sequence is the same)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">residue_chain_ids</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">atom_chain_ids</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
 
         <span class="c1"># Metadata</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">id</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">top_level_directory</span><span class="p">:</span> <span class="n">Path</span> <span class="o">=</span> <span class="kc">None</span></div>
+        <span class="bp">self</span><span class="o">.</span><span class="n">h5_path</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Path</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">cif_dir</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Path</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span></div>
 
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_build_from_af3_output</span><span class="p">(</span>
-        <span class="bp">self</span><span class="p">,</span> <span class="nb">id</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">top_level_directory</span><span class="p">:</span> <span class="n">Path</span><span class="p">,</span> <span class="n">compressed</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span>
-    <span class="p">):</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">id</span> <span class="o">=</span> <span class="nb">id</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">top_level_directory</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">top_level_directory</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">_extract_result_objects</span><span class="p">(</span><span class="n">compressed</span><span class="o">=</span><span class="n">compressed</span><span class="p">)</span>
+    <span class="c1"># ------------------------------------------------------------------</span>
+    <span class="c1"># Construction / loading</span>
+    <span class="c1"># ------------------------------------------------------------------</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_extract_result_objects</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">compressed</span><span class="p">:</span> <span class="nb">bool</span><span class="p">):</span>
-        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">af3_results</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="nb">print</span><span class="p">(</span><span class="s2">"Error: Already initialized. Skipping..."</span><span class="p">)</span>
-            <span class="k">return</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_build_from_h5</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">h5</span><span class="p">:</span> <span class="n">AF3H5</span><span class="p">,</span> <span class="n">cif_dir</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="n">Path</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">):</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">h5</span> <span class="o">=</span> <span class="n">h5</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">h5_path</span> <span class="o">=</span> <span class="n">h5</span><span class="o">.</span><span class="n">path</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">cif_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">cif_dir</span><span class="p">)</span> <span class="k">if</span> <span class="n">cif_dir</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">h5</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">parent</span>
 
-        <span class="n">seeds</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
-        <span class="n">samples</span> <span class="o">=</span> <span class="nb">set</span><span class="p">()</span>
-        <span class="n">ranking_files</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">top_level_directory</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*ranking_scores.csv"</span><span class="p">))</span>
-        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">ranking_files</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">Exception</span><span class="p">(</span><span class="s2">"Could not find ranking_scores.csv file"</span><span class="p">)</span>
-        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">ranking_files</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">Exception</span><span class="p">(</span>
-                <span class="s2">"Found multiple ranking_scores.csv files and don't know which to use."</span>
-            <span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">seeds</span> <span class="o">=</span> <span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">h5</span><span class="o">.</span><span class="n">seeds</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">samples</span> <span class="o">=</span> <span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">d</span><span class="p">)</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="n">h5</span><span class="o">.</span><span class="n">samples</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">size</span> <span class="o">=</span> <span class="n">h5</span><span class="o">.</span><span class="n">S</span> <span class="o">*</span> <span class="n">h5</span><span class="o">.</span><span class="n">D</span>
 
-        <span class="n">ranking_file</span> <span class="o">=</span> <span class="n">ranking_files</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-        <span class="n">rankings</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">read_csv</span><span class="p">(</span><span class="n">ranking_file</span><span class="p">)</span>
-        <span class="n">subdirectories</span> <span class="o">=</span> <span class="p">[</span><span class="n">x</span> <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">top_level_directory</span><span class="o">.</span><span class="n">iterdir</span><span class="p">()</span> <span class="k">if</span> <span class="n">x</span><span class="o">.</span><span class="n">is_dir</span><span class="p">()]</span>
-        <span class="k">for</span> <span class="n">subdir</span> <span class="ow">in</span> <span class="n">tqdm</span><span class="p">(</span><span class="n">subdirectories</span><span class="p">):</span>
-            <span class="n">match</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="n">SEED_SAMPLE_REGEX</span><span class="p">,</span> <span class="n">subdir</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
-            <span class="k">if</span> <span class="n">match</span><span class="p">:</span>
-                <span class="n">seed</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span>
-                <span class="n">seeds</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
-                <span class="n">sample</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">2</span><span class="p">))</span>
-                <span class="n">samples</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">sample</span><span class="p">)</span>
+        <span class="c1"># Order matches the chain axis of chain_ptm / chain_pair_iptm</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">chains</span> <span class="o">=</span> <span class="p">[</span><span class="nb">str</span><span class="p">(</span><span class="n">c</span><span class="p">)</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">h5</span><span class="o">.</span><span class="n">chain_ids</span><span class="p">]</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">residue_chain_ids</span> <span class="o">=</span> <span class="n">h5</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"token_chain_ids"</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">atom_chain_ids</span> <span class="o">=</span> <span class="n">h5</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"atom_chain_ids"</span><span class="p">)</span>
 
-                <span class="k">if</span> <span class="n">compressed</span><span class="p">:</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">af3_results</span><span class="p">[</span><span class="sa">f</span><span class="s2">"seed-</span><span class="si">{</span><span class="n">seed</span><span class="si">}</span><span class="s2">_sample-</span><span class="si">{</span><span class="n">sample</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
-                        <span class="n">AF3Result</span><span class="o">.</span><span class="n">load_compressed_result</span><span class="p">(</span><span class="n">subdir</span><span class="p">)</span>
-                    <span class="p">)</span>
-                <span class="k">else</span><span class="p">:</span>
-                    <span class="bp">self</span><span class="o">.</span><span class="n">af3_results</span><span class="p">[</span><span class="sa">f</span><span class="s2">"seed-</span><span class="si">{</span><span class="n">seed</span><span class="si">}</span><span class="s2">_sample-</span><span class="si">{</span><span class="n">sample</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
-                        <span class="n">AF3Result</span><span class="o">.</span><span class="n">load_af3_result</span><span class="p">(</span><span class="n">subdir</span><span class="p">,</span> <span class="n">subdir</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
-                    <span class="p">)</span>
+        <span class="n">scores</span> <span class="o">=</span> <span class="n">h5</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"ranking_score"</span><span class="p">)</span>  <span class="c1"># (S, D)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">af3_ranking_scores</span> <span class="o">=</span> <span class="p">{</span>
+            <span class="n">member_key</span><span class="p">(</span><span class="n">s</span><span class="p">,</span> <span class="n">d</span><span class="p">):</span> <span class="p">(</span><span class="n">scores</span><span class="p">[</span><span class="n">i</span><span class="p">,</span> <span class="n">j</span><span class="p">])</span>
+            <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">s</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">seeds</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">j</span><span class="p">,</span> <span class="n">d</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">samples</span><span class="p">)</span>
+        <span class="p">}</span>
 
-                <span class="n">ranking</span> <span class="o">=</span> <span class="n">rankings</span><span class="p">[</span>
-                    <span class="p">(</span><span class="n">rankings</span><span class="p">[</span><span class="s2">"seed"</span><span class="p">]</span> <span class="o">==</span> <span class="n">seed</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">rankings</span><span class="p">[</span><span class="s2">"sample"</span><span class="p">]</span> <span class="o">==</span> <span class="n">sample</span><span class="p">)</span>
-                <span class="p">]</span>
-                <span class="k">assert</span> <span class="p">(</span>
-                    <span class="nb">len</span><span class="p">(</span><span class="n">ranking</span><span class="p">)</span> <span class="o">==</span> <span class="mi">1</span>
-                <span class="p">),</span> <span class="sa">f</span><span class="s2">"ranking CSV does not contain one row for seed=</span><span class="si">{</span><span class="n">seed</span><span class="si">}</span><span class="s2"> and sample=</span><span class="si">{</span><span class="n">sample</span><span class="si">}</span><span class="s2">"</span>
-                <span class="bp">self</span><span class="o">.</span><span class="n">af3_ranking_scores</span><span class="p">[</span><span class="sa">f</span><span class="s2">"seed-</span><span class="si">{</span><span class="n">seed</span><span class="si">}</span><span class="s2">_sample-</span><span class="si">{</span><span class="n">sample</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span>
-                    <span class="n">ranking</span><span class="p">[</span><span class="s2">"ranking_score"</span><span class="p">]</span><span class="o">.</span><span class="n">values</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-                <span class="p">)</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="ne">Exception</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">"Unable to extract seed and sample information from directory name: </span><span class="si">{</span><span class="n">subdir</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">. Subdirectories should have names that fit the pattern `seed-X_sample-Y`"</span>
-                <span class="p">)</span>
+    <span class="nd">@property</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">members</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="n">Member</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""All (seed, sample) pairs in the ensemble, seed-major."""</span>
+        <span class="k">return</span> <span class="p">[(</span><span class="n">s</span><span class="p">,</span> <span class="n">d</span><span class="p">)</span> <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">seeds</span> <span class="k">for</span> <span class="n">d</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">samples</span><span class="p">]</span>
 
-        <span class="bp">self</span><span class="o">.</span><span class="n">size</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">af3_results</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">seeds</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">seeds</span><span class="p">))</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">samples</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="n">samples</span><span class="p">))</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_read</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">key</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">sample</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Read one (seed, sample) slice of `key` from the h5."""</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">h5</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">key</span><span class="p">,</span> <span class="n">seed</span><span class="p">,</span> <span class="n">sample</span><span class="p">)</span>
 
-        <span class="n">results_chains</span> <span class="o">=</span> <span class="p">[</span><span class="n">result</span><span class="o">.</span><span class="n">chains</span> <span class="k">for</span> <span class="n">result</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">af3_results</span><span class="o">.</span><span class="n">values</span><span class="p">()]</span>
-        <span class="n">first</span> <span class="o">=</span> <span class="n">results_chains</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-        <span class="k">assert</span> <span class="nb">all</span><span class="p">(</span><span class="n">result_chains</span> <span class="o">==</span> <span class="n">first</span> <span class="k">for</span> <span class="n">result_chains</span> <span class="ow">in</span> <span class="n">results_chains</span><span class="p">)</span>
-        <span class="bp">self</span><span class="o">.</span><span class="n">chains</span> <span class="o">=</span> <span class="n">first</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_cif_path</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">sample</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Path</span><span class="p">:</span>
+        <span class="n">stem</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">h5</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">_seed-</span><span class="si">{</span><span class="n">seed</span><span class="si">}</span><span class="s2">_sample-</span><span class="si">{</span><span class="n">sample</span><span class="si">}</span><span class="s2">_model.cif"</span>
+        <span class="k">for</span> <span class="n">candidate</span> <span class="ow">in</span> <span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">cif_dir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">stem</span><span class="si">}</span><span class="s2">.zst"</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">cif_dir</span> <span class="o">/</span> <span class="n">stem</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">candidate</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+                <span class="k">return</span> <span class="n">candidate</span>
+        <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Structure for seed=</span><span class="si">{</span><span class="n">seed</span><span class="si">}</span><span class="s2">, sample=</span><span class="si">{</span><span class="n">sample</span><span class="si">}</span><span class="s2"> not found in </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">cif_dir</span><span class="si">}</span><span class="s2"> "</span>
+            <span class="sa">f</span><span class="s2">"(looked for </span><span class="si">{</span><span class="n">stem</span><span class="si">}</span><span class="s2">.zst and </span><span class="si">{</span><span class="n">stem</span><span class="si">}</span><span class="s2">)"</span>
+        <span class="p">)</span>
 
-<div class="viewcode-block" id="AF3Ensemble.get_result_by_seed_and_sample">
-<a class="viewcode-back" href="../../generated/foldkit.af3_ensemble.AF3Ensemble.html#foldkit.af3_ensemble.AF3Ensemble.get_result_by_seed_and_sample">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">get_result_by_seed_and_sample</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">sample</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AF3Result</span><span class="p">:</span>
-        <span class="n">seed</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">seed</span><span class="p">)</span>
-        <span class="n">sample</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">sample</span><span class="p">)</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_structure</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">sample</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""(residues, chains) from the model .cif."""</span>
+        <span class="n">path</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_cif_path</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">seed</span><span class="p">),</span> <span class="nb">int</span><span class="p">(</span><span class="n">sample</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">path</span><span class="o">.</span><span class="n">suffix</span> <span class="o">==</span> <span class="s2">".zst"</span><span class="p">:</span>
+            <span class="n">text</span> <span class="o">=</span> <span class="n">zstd</span><span class="o">.</span><span class="n">decompress</span><span class="p">(</span><span class="n">path</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">())</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="s2">"utf-8"</span><span class="p">)</span>
+            <span class="c1"># TODO: verify `read_pdb` accepts a StringIO. If it needs a real file</span>
+            <span class="c1"># handle, write `text` to a NamedTemporaryFile and pass that instead.</span>
+            <span class="n">residues</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">chains</span> <span class="o">=</span> <span class="n">read_pdb</span><span class="p">(</span><span class="n">io</span><span class="o">.</span><span class="n">StringIO</span><span class="p">(</span><span class="n">text</span><span class="p">),</span> <span class="s2">"cif"</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="s2">"r"</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
+                <span class="n">residues</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">chains</span> <span class="o">=</span> <span class="n">read_pdb</span><span class="p">(</span><span class="n">f</span><span class="p">,</span> <span class="s2">"cif"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">residues</span><span class="p">,</span> <span class="n">chains</span>
+
+    <span class="c1"># ------------------------------------------------------------------</span>
+    <span class="c1"># Member access</span>
+    <span class="c1"># ------------------------------------------------------------------</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_validate_member</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">sample</span><span class="p">:</span> <span class="nb">int</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Member</span><span class="p">:</span>
+        <span class="n">seed</span><span class="p">,</span> <span class="n">sample</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">seed</span><span class="p">),</span> <span class="nb">int</span><span class="p">(</span><span class="n">sample</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">seed</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">seeds</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Seed </span><span class="si">{</span><span class="n">seed</span><span class="si">}</span><span class="s2"> not in ensemble (seeds: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">seeds</span><span class="si">}</span><span class="s2">)"</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">sample</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">samples</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
                 <span class="sa">f</span><span class="s2">"Sample </span><span class="si">{</span><span class="n">sample</span><span class="si">}</span><span class="s2"> not in ensemble (samples: </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">samples</span><span class="si">}</span><span class="s2">)"</span>
             <span class="p">)</span>
+        <span class="k">return</span> <span class="n">seed</span><span class="p">,</span> <span class="n">sample</span>
 
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">af3_results</span><span class="p">[</span><span class="sa">f</span><span class="s2">"seed-</span><span class="si">{</span><span class="n">seed</span><span class="si">}</span><span class="s2">_sample-</span><span class="si">{</span><span class="n">sample</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span></div>
+<div class="viewcode-block" id="AF3Ensemble.get_top_ranked_member">
+<a class="viewcode-back" href="../../generated/foldkit.af3_ensemble.AF3Ensemble.html#foldkit.af3_ensemble.AF3Ensemble.get_top_ranked_member">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_top_ranked_member</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">Member</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""(seed, sample) of the member with the highest ranking_score."""</span>
+        <span class="n">top</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">af3_ranking_scores</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">af3_ranking_scores</span><span class="o">.</span><span class="n">get</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">seed</span><span class="p">,</span> <span class="n">sample</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">members</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">member_key</span><span class="p">(</span><span class="n">seed</span><span class="p">,</span> <span class="n">sample</span><span class="p">)</span> <span class="o">==</span> <span class="n">top</span><span class="p">:</span>
+                <span class="k">return</span> <span class="n">seed</span><span class="p">,</span> <span class="n">sample</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"Unreachable: top-ranked key not among members"</span><span class="p">)</span></div>
 
 
-<div class="viewcode-block" id="AF3Ensemble.get_top_ranked_result">
-<a class="viewcode-back" href="../../generated/foldkit.af3_ensemble.AF3Ensemble.html#foldkit.af3_ensemble.AF3Ensemble.get_top_ranked_result">[docs]</a>
-    <span class="k">def</span><span class="w"> </span><span class="nf">get_top_ranked_result</span><span class="p">(</span><span class="bp">self</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">AF3Result</span><span class="p">:</span>
-        <span class="n">top_structure</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">af3_ranking_scores</span><span class="p">,</span> <span class="n">key</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">af3_ranking_scores</span><span class="o">.</span><span class="n">get</span><span class="p">)</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">af3_results</span><span class="p">[</span><span class="n">top_structure</span><span class="p">]</span></div>
+    <span class="c1"># ------------------------------------------------------------------</span>
+    <span class="c1"># Shared validation / indexing helpers</span>
+    <span class="c1"># ------------------------------------------------------------------</span>
 
+    <span class="k">def</span><span class="w"> </span><span class="nf">_validate_chain</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">chain</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""Raise ValueError if `chain` isn't a known chain."""</span>
+        <span class="k">if</span> <span class="n">chain</span> <span class="ow">not</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">chains</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Chain </span><span class="si">{</span><span class="n">chain</span><span class="si">}</span><span class="s2"> not in </span><span class="si">{</span><span class="bp">self</span><span class="o">.</span><span class="n">chains</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_get_all</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">method_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_chain_residue_indices</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">chain</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Residue (token) indices belonging to `chain`."""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_validate_chain</span><span class="p">(</span><span class="n">chain</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">idx</span><span class="p">)</span> <span class="k">for</span> <span class="n">idx</span> <span class="ow">in</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">residue_chain_ids</span> <span class="o">==</span> <span class="n">chain</span><span class="p">)[</span><span class="mi">0</span><span class="p">]]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_chain_atom_indices</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">chain</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Atom indices belonging to `chain`."""</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_validate_chain</span><span class="p">(</span><span class="n">chain</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">idx</span><span class="p">)</span> <span class="k">for</span> <span class="n">idx</span> <span class="ow">in</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">atom_chain_ids</span> <span class="o">==</span> <span class="n">chain</span><span class="p">)[</span><span class="mi">0</span><span class="p">]]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_unique_subsequence_mask</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">chain</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">subsequence</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>
-<span class="sd">        Call `method_name` on every AF3Result in the ensemble and collect</span>
-<span class="sd">        the results into a dict keyed by result id.</span>
+<span class="sd">        Token mask of `subsequence` within `chain`. The subsequence must occur</span>
+<span class="sd">        exactly once; otherwise raise a ValueError with the workaround.</span>
+<span class="sd">        """</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_validate_chain</span><span class="p">(</span><span class="n">chain</span><span class="p">)</span>
+        <span class="n">n</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">h5</span><span class="o">.</span><span class="n">chain2seq</span><span class="p">(</span><span class="n">chain</span><span class="p">)</span><span class="o">.</span><span class="n">count</span><span class="p">(</span><span class="n">subsequence</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">n</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Subsequence </span><span class="si">{</span><span class="n">subsequence</span><span class="si">!r}</span><span class="s2"> not found in chain </span><span class="si">{</span><span class="n">chain</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">n</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Subsequence </span><span class="si">{</span><span class="n">subsequence</span><span class="si">!r}</span><span class="s2"> occurs </span><span class="si">{</span><span class="n">n</span><span class="si">}</span><span class="s2"> times in chain </span><span class="si">{</span><span class="n">chain</span><span class="si">}</span><span class="s2">, but "</span>
+                <span class="s2">"subsequence lookup needs exactly one occurrence. To use a repeated "</span>
+                <span class="s2">"subsequence, pass its token indices directly with `tokens` "</span>
+                <span class="s2">"(`tokens1` / `tokens2` for pair metrics), or with `atoms` for plddt. "</span>
+                <span class="s2">"For example, get_subchain_tokens(chain, subsequence, subchain_num=n) "</span>
+                <span class="s2">"returns the tokens of the nth occurrence."</span>
+            <span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">h5</span><span class="o">.</span><span class="n">subseq2tm</span><span class="p">(</span><span class="n">chain</span><span class="p">,</span> <span class="n">subsequence</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_subsequence_tokens</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">chain</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">subsequence</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Residue (token) indices of `subsequence` within `chain`."""</span>
+        <span class="n">mask</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_unique_subsequence_mask</span><span class="p">(</span><span class="n">chain</span><span class="p">,</span> <span class="n">subsequence</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">idx</span><span class="p">)</span> <span class="k">for</span> <span class="n">idx</span> <span class="ow">in</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">mask</span><span class="p">)[</span><span class="mi">0</span><span class="p">]]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_subsequence_atoms</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">chain</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">subsequence</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""Atom indices of `subsequence` within `chain` (same uniqueness rule)."""</span>
+        <span class="n">mask</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_unique_subsequence_mask</span><span class="p">(</span><span class="n">chain</span><span class="p">,</span> <span class="n">subsequence</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">[</span><span class="nb">int</span><span class="p">(</span><span class="n">idx</span><span class="p">)</span> <span class="k">for</span> <span class="n">idx</span> <span class="ow">in</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">h5</span><span class="o">.</span><span class="n">tm2am</span><span class="p">(</span><span class="n">mask</span><span class="p">))[</span><span class="mi">0</span><span class="p">]]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_pick_tokens</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">chain</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+        <span class="n">tokens</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]],</span>
+        <span class="n">subsequence</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Resolve chain / tokens / subsequence for a single-chain token metric</span>
+<span class="sd">        (pae). Returns kwargs for the per-member method.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="n">subsequence</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">{</span><span class="s2">"chain"</span><span class="p">:</span> <span class="n">chain</span><span class="p">,</span> <span class="s2">"tokens"</span><span class="p">:</span> <span class="n">tokens</span><span class="p">}</span>
+        <span class="k">if</span> <span class="n">chain</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"`subsequence` requires `chain`"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">tokens</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Cannot provide both `subsequence` and `tokens`"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"chain"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"tokens"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_subsequence_tokens</span><span class="p">(</span><span class="n">chain</span><span class="p">,</span> <span class="n">subsequence</span><span class="p">)}</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_pick_atoms</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">chain</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+        <span class="n">atoms</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]],</span>
+        <span class="n">subsequence</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Resolve chain / atoms / subsequence for a single-chain atom metric</span>
+<span class="sd">        (plddt). Returns kwargs for the per-member method.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="n">subsequence</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">{</span><span class="s2">"chain"</span><span class="p">:</span> <span class="n">chain</span><span class="p">,</span> <span class="s2">"atoms"</span><span class="p">:</span> <span class="n">atoms</span><span class="p">}</span>
+        <span class="k">if</span> <span class="n">chain</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"`subsequence` requires `chain`"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">atoms</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Cannot provide both `subsequence` and `atoms`"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"chain"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"atoms"</span><span class="p">:</span> <span class="bp">self</span><span class="o">.</span><span class="n">_subsequence_atoms</span><span class="p">(</span><span class="n">chain</span><span class="p">,</span> <span class="n">subsequence</span><span class="p">)}</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_pick_pair</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">chain1</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+        <span class="n">chain2</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+        <span class="n">tokens1</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]],</span>
+        <span class="n">tokens2</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]],</span>
+        <span class="n">subsequence1</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+        <span class="n">subsequence2</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Resolve a pair selection for ipae / contact probs. Each side is either</span>
+<span class="sd">        a whole chain, a subsequence of a chain, or an explicit token list.</span>
+<span class="sd">        Returns kwargs for the per-member method.</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="n">subsequence1</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">subsequence2</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="p">{</span>
+                <span class="s2">"chain1"</span><span class="p">:</span> <span class="n">chain1</span><span class="p">,</span>
+                <span class="s2">"chain2"</span><span class="p">:</span> <span class="n">chain2</span><span class="p">,</span>
+                <span class="s2">"tokens1"</span><span class="p">:</span> <span class="n">tokens1</span><span class="p">,</span>
+                <span class="s2">"tokens2"</span><span class="p">:</span> <span class="n">tokens2</span><span class="p">,</span>
+            <span class="p">}</span>
+        <span class="k">if</span> <span class="n">tokens1</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">tokens2</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Cannot provide both `subsequence` and `tokens`"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">chain1</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">chain2</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"`subsequence1`/`subsequence2` require chain1 and chain2"</span><span class="p">)</span>
+
+        <span class="n">side1</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_subsequence_tokens</span><span class="p">(</span><span class="n">chain1</span><span class="p">,</span> <span class="n">subsequence1</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">subsequence1</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_chain_residue_indices</span><span class="p">(</span><span class="n">chain1</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="n">side2</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_subsequence_tokens</span><span class="p">(</span><span class="n">chain2</span><span class="p">,</span> <span class="n">subsequence2</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">subsequence2</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+            <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">_chain_residue_indices</span><span class="p">(</span><span class="n">chain2</span><span class="p">)</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">"chain1"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"chain2"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span> <span class="s2">"tokens1"</span><span class="p">:</span> <span class="n">side1</span><span class="p">,</span> <span class="s2">"tokens2"</span><span class="p">:</span> <span class="n">side2</span><span class="p">}</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_validate_pair_selector</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">chain1</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+        <span class="n">chain2</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+        <span class="n">tokens1</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]],</span>
+        <span class="n">tokens2</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]],</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Validate the chain1/chain2 vs. tokens1/tokens2 arguments shared by</span>
+<span class="sd">        `get_all_ipae` and `get_all_contact_probs`, and report which selector is active.</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        ("chains", (chain1, chain2)) or ("tokens", (tokens1, tokens2))</span>
+
+<span class="sd">        Raises</span>
+<span class="sd">        ------</span>
+<span class="sd">        ValueError</span>
+<span class="sd">            If neither pair is fully specified, both pairs are specified, or</span>
+<span class="sd">            only one member of a pair is given.</span>
+<span class="sd">        """</span>
+        <span class="n">both_chains</span> <span class="o">=</span> <span class="n">chain1</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">chain2</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="n">one_chain_only</span> <span class="o">=</span> <span class="p">(</span><span class="n">chain1</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">)</span> <span class="o">!=</span> <span class="p">(</span><span class="n">chain2</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">)</span>
+        <span class="n">both_tokens</span> <span class="o">=</span> <span class="n">tokens1</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">tokens2</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+        <span class="n">one_token_only</span> <span class="o">=</span> <span class="p">(</span><span class="n">tokens1</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">)</span> <span class="o">!=</span> <span class="p">(</span><span class="n">tokens2</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">one_chain_only</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Must provide both chains for chain-based aggregation"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">one_token_only</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"Must provide both tokens lists for token-based aggregation"</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">both_chains</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">both_tokens</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"Must provide either chain1 and chain2, or tokens1 and tokens2"</span>
+            <span class="p">)</span>
+        <span class="k">if</span> <span class="n">both_chains</span> <span class="ow">and</span> <span class="n">both_tokens</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"Cannot provide both `chain` and `tokens` at the same time."</span>
+            <span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">both_chains</span><span class="p">:</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_validate_chain</span><span class="p">(</span><span class="n">chain1</span><span class="p">)</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_validate_chain</span><span class="p">(</span><span class="n">chain2</span><span class="p">)</span>
+            <span class="k">return</span> <span class="s2">"chains"</span><span class="p">,</span> <span class="p">(</span><span class="n">chain1</span><span class="p">,</span> <span class="n">chain2</span><span class="p">)</span>
+        <span class="k">return</span> <span class="s2">"tokens"</span><span class="p">,</span> <span class="p">(</span><span class="n">tokens1</span><span class="p">,</span> <span class="n">tokens2</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_pairwise_submatrices</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">matrix</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">mode</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">selector</span><span class="p">:</span> <span class="nb">tuple</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Extract the two off-diagonal blocks of `matrix` between a pair of</span>
+<span class="sd">        chains or a pair of token lists (shared by ipae and contact probs).</span>
+<span class="sd">        """</span>
+        <span class="k">if</span> <span class="n">mode</span> <span class="o">==</span> <span class="s2">"chains"</span><span class="p">:</span>
+            <span class="n">chain1</span><span class="p">,</span> <span class="n">chain2</span> <span class="o">=</span> <span class="n">selector</span>
+            <span class="n">residues_1</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_chain_residue_indices</span><span class="p">(</span><span class="n">chain1</span><span class="p">)</span>
+            <span class="n">residues_2</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_chain_residue_indices</span><span class="p">(</span><span class="n">chain2</span><span class="p">)</span>
+            <span class="n">sub1</span> <span class="o">=</span> <span class="n">matrix</span><span class="p">[</span>
+                <span class="n">residues_1</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="p">:</span> <span class="n">residues_1</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">residues_2</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="p">:</span> <span class="n">residues_2</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="mi">1</span>
+            <span class="p">]</span>
+            <span class="n">sub2</span> <span class="o">=</span> <span class="n">matrix</span><span class="p">[</span>
+                <span class="n">residues_2</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="p">:</span> <span class="n">residues_2</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">residues_1</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="p">:</span> <span class="n">residues_1</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="mi">1</span>
+            <span class="p">]</span>
+        <span class="k">else</span><span class="p">:</span>  <span class="c1"># mode == "tokens"</span>
+            <span class="n">tokens1</span><span class="p">,</span> <span class="n">tokens2</span> <span class="o">=</span> <span class="n">selector</span>
+            <span class="n">sub1</span> <span class="o">=</span> <span class="n">matrix</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ix_</span><span class="p">(</span><span class="n">tokens1</span><span class="p">,</span> <span class="n">tokens2</span><span class="p">)]</span>
+            <span class="n">sub2</span> <span class="o">=</span> <span class="n">matrix</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ix_</span><span class="p">(</span><span class="n">tokens2</span><span class="p">,</span> <span class="n">tokens1</span><span class="p">)]</span>
+        <span class="k">return</span> <span class="n">sub1</span><span class="p">,</span> <span class="n">sub2</span>
+
+    <span class="c1"># ------------------------------------------------------------------</span>
+    <span class="c1"># Sequence helpers (shared across members)</span>
+    <span class="c1"># ------------------------------------------------------------------</span>
+
+<div class="viewcode-block" id="AF3Ensemble.get_chain_seq">
+<a class="viewcode-back" href="../../generated/foldkit.af3_ensemble.AF3Ensemble.html#foldkit.af3_ensemble.AF3Ensemble.get_chain_seq">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_chain_seq</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">chain</span><span class="p">:</span> <span class="nb">str</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Return protein, DNA, or RNA sequence in one-letter code of specified chain.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
-<span class="sd">        method_name : str</span>
-<span class="sd">            Name of the method to call on each `AF3Result` (e.g. "get_ptm").</span>
+<span class="sd">        chain : str</span>
+<span class="sd">            ID for protein, DNA, or RNA chain</span>
+
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        str</span>
+<span class="sd">            amino acid or nucleotide sequence</span>
+
+<span class="sd">        Raises</span>
+<span class="sd">        ------</span>
+<span class="sd">        ValueError</span>
+<span class="sd">            If `chain` is not protein, DNA, or RNA, or contains residues</span>
+<span class="sd">            without a one-letter code (e.g. modified residues)</span>
+<span class="sd">        """</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_validate_chain</span><span class="p">(</span><span class="n">chain</span><span class="p">)</span>
+        <span class="c1"># AF3H5 stores "" for non-polymers and unrecognized residues</span>
+        <span class="n">seq</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">h5</span><span class="o">.</span><span class="n">sequences</span><span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">chains</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">chain</span><span class="p">)]</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">seq</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"No one-letter sequence available for chain </span><span class="si">{</span><span class="n">chain</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">seq</span></div>
+
+
+<div class="viewcode-block" id="AF3Ensemble.get_subchain_tokens">
+<a class="viewcode-back" href="../../generated/foldkit.af3_ensemble.AF3Ensemble.html#foldkit.af3_ensemble.AF3Ensemble.get_subchain_tokens">[docs]</a>
+    <span class="k">def</span><span class="w"> </span><span class="nf">get_subchain_tokens</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span> <span class="n">chain</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">subchain_seq</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">subchain_num</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Return protein, DNA, or RNA sequence tokens.</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        chain : str</span>
+<span class="sd">            ID for protein, DNA, or RNA chain</span>
+
+<span class="sd">        subchain_seq : str</span>
+<span class="sd">            Subchain protein or nucleotide sequence for specified chain ID in one-letter code of specified chain</span>
+
+<span class="sd">        subchain_num : int, default=1</span>
+<span class="sd">            If subchain sequence is repeated, specify which instance to return (1-indexed). Default is first instance.</span>
+<span class="sd">        Returns</span>
+<span class="sd">        -------</span>
+<span class="sd">        list[int]</span>
+<span class="sd">           Token IDs corresponding to subchain residues.</span>
+
+<span class="sd">        Raises</span>
+<span class="sd">        ------</span>
+<span class="sd">        ValueError</span>
+<span class="sd">            If the requested instance of `subchain_seq` is not in the chain</span>
+<span class="sd">        """</span>
+        <span class="n">chain_seq</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_chain_seq</span><span class="p">(</span><span class="n">chain</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">subchain_seq</span> <span class="ow">or</span> <span class="n">subchain_num</span> <span class="o">&lt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Need a non-empty subchain_seq and subchain_num &gt;= 1"</span><span class="p">)</span>
+
+        <span class="n">start</span> <span class="o">=</span> <span class="n">chain_seq</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="n">subchain_seq</span><span class="p">)</span>
+        <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">subchain_num</span> <span class="o">-</span> <span class="mi">1</span><span class="p">):</span>
+            <span class="k">if</span> <span class="n">start</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="k">break</span>
+            <span class="n">start</span> <span class="o">=</span> <span class="n">chain_seq</span><span class="o">.</span><span class="n">find</span><span class="p">(</span><span class="n">subchain_seq</span><span class="p">,</span> <span class="n">start</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">start</span> <span class="o">&lt;</span> <span class="mi">0</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">subchain_seq</span><span class="si">}</span><span class="s2"> not found in chain </span><span class="si">{</span><span class="n">chain</span><span class="si">}</span><span class="s2"> (instance </span><span class="si">{</span><span class="n">subchain_num</span><span class="si">}</span><span class="s2">)"</span>
+            <span class="p">)</span>
+
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_chain_residue_indices</span><span class="p">(</span><span class="n">chain</span><span class="p">)[</span><span class="n">start</span> <span class="p">:</span> <span class="n">start</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">subchain_seq</span><span class="p">)]</span></div>
+
+
+    <span class="c1"># ------------------------------------------------------------------</span>
+    <span class="c1"># Per-member metrics (private). Each takes (seed, sample, ...) and returns a float.</span>
+    <span class="c1"># ------------------------------------------------------------------</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_ptm</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">sample</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">chain</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">chain</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_read</span><span class="p">(</span><span class="s2">"ptm"</span><span class="p">,</span> <span class="n">seed</span><span class="p">,</span> <span class="n">sample</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_validate_chain</span><span class="p">(</span><span class="n">chain</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_read</span><span class="p">(</span><span class="s2">"chain_ptm"</span><span class="p">,</span> <span class="n">seed</span><span class="p">,</span> <span class="n">sample</span><span class="p">)[</span><span class="bp">self</span><span class="o">.</span><span class="n">chains</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">chain</span><span class="p">)]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_iptm</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">sample</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">chain1</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">chain2</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">chain1</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">chain2</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_read</span><span class="p">(</span><span class="s2">"iptm"</span><span class="p">,</span> <span class="n">seed</span><span class="p">,</span> <span class="n">sample</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">chain1</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">chain2</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"Must provide both chains for chain-based aggregation"</span><span class="p">)</span>
+
+        <span class="bp">self</span><span class="o">.</span><span class="n">_validate_chain</span><span class="p">(</span><span class="n">chain1</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">_validate_chain</span><span class="p">(</span><span class="n">chain2</span><span class="p">)</span>
+        <span class="n">i</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">chains</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">chain1</span><span class="p">)</span>
+        <span class="n">j</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">chains</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">chain2</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_read</span><span class="p">(</span><span class="s2">"chain_pair_iptm"</span><span class="p">,</span> <span class="n">seed</span><span class="p">,</span> <span class="n">sample</span><span class="p">)[</span><span class="n">i</span><span class="p">][</span><span class="n">j</span><span class="p">]</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_pae</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">sample</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">chain</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">tokens</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">agg</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">chain</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">tokens</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"Cannot provide both `chain` and `tokens` at the same time."</span>
+            <span class="p">)</span>
+
+        <span class="n">pae</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_read</span><span class="p">(</span><span class="s2">"pae"</span><span class="p">,</span> <span class="n">seed</span><span class="p">,</span> <span class="n">sample</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">chain</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">residues</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_chain_residue_indices</span><span class="p">(</span><span class="n">chain</span><span class="p">)</span>
+            <span class="n">sub_pae</span> <span class="o">=</span> <span class="n">pae</span><span class="p">[</span>
+                <span class="n">residues</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="p">:</span> <span class="n">residues</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="mi">1</span><span class="p">,</span> <span class="n">residues</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="p">:</span> <span class="n">residues</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+</span> <span class="mi">1</span>
+            <span class="p">]</span>
+        <span class="k">elif</span> <span class="n">tokens</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">sub_pae</span> <span class="o">=</span> <span class="n">pae</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ix_</span><span class="p">(</span><span class="n">tokens</span><span class="p">,</span> <span class="n">tokens</span><span class="p">)]</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">sub_pae</span> <span class="o">=</span> <span class="n">pae</span>
+
+        <span class="k">return</span> <span class="n">agg</span><span class="p">(</span><span class="n">sub_pae</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_ipae</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">sample</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">chain1</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">chain2</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">tokens1</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">tokens2</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">agg</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+        <span class="n">mode</span><span class="p">,</span> <span class="n">selector</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_validate_pair_selector</span><span class="p">(</span><span class="n">chain1</span><span class="p">,</span> <span class="n">chain2</span><span class="p">,</span> <span class="n">tokens1</span><span class="p">,</span> <span class="n">tokens2</span><span class="p">)</span>
+        <span class="n">sub1</span><span class="p">,</span> <span class="n">sub2</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pairwise_submatrices</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_read</span><span class="p">(</span><span class="s2">"pae"</span><span class="p">,</span> <span class="n">seed</span><span class="p">,</span> <span class="n">sample</span><span class="p">),</span> <span class="n">mode</span><span class="p">,</span> <span class="n">selector</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">agg</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">((</span><span class="n">sub1</span><span class="p">,</span> <span class="n">sub2</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="kc">None</span><span class="p">))</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_contact_probs</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">sample</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">chain1</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">chain2</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">tokens1</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">tokens2</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">agg</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+        <span class="n">mode</span><span class="p">,</span> <span class="n">selector</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_validate_pair_selector</span><span class="p">(</span><span class="n">chain1</span><span class="p">,</span> <span class="n">chain2</span><span class="p">,</span> <span class="n">tokens1</span><span class="p">,</span> <span class="n">tokens2</span><span class="p">)</span>
+        <span class="n">sub1</span><span class="p">,</span> <span class="n">sub2</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pairwise_submatrices</span><span class="p">(</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_read</span><span class="p">(</span><span class="s2">"contact_probs"</span><span class="p">,</span> <span class="n">seed</span><span class="p">,</span> <span class="n">sample</span><span class="p">),</span> <span class="n">mode</span><span class="p">,</span> <span class="n">selector</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="n">agg</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">((</span><span class="n">sub1</span><span class="p">,</span> <span class="n">sub2</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="kc">None</span><span class="p">))</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_plddt</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">sample</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">chain</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">atoms</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">agg</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">chain</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">atoms</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="s2">"Cannot provide both `chain` and `atoms` at the same time."</span>
+            <span class="p">)</span>
+
+        <span class="k">if</span> <span class="n">chain</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">atoms</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_chain_atom_indices</span><span class="p">(</span><span class="n">chain</span><span class="p">)</span>
+
+        <span class="n">plddt</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_read</span><span class="p">(</span><span class="s2">"atom_plddts"</span><span class="p">,</span> <span class="n">seed</span><span class="p">,</span> <span class="n">sample</span><span class="p">)</span>
+        <span class="n">sub_plddt</span> <span class="o">=</span> <span class="n">plddt</span> <span class="k">if</span> <span class="n">atoms</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">plddt</span><span class="p">[</span><span class="n">atoms</span><span class="p">]</span>
+        <span class="k">return</span> <span class="n">agg</span><span class="p">(</span><span class="n">sub_plddt</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_ipsae</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">sample</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">chain1</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">chain2</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">pae_cutoff</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mi">10</span><span class="p">,</span>
+        <span class="n">d0</span><span class="o">=</span><span class="s2">"d0res"</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+        <span class="n">residues</span><span class="p">,</span> <span class="n">cif_chains</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_structure</span><span class="p">(</span><span class="n">seed</span><span class="p">,</span> <span class="n">sample</span><span class="p">)</span>
+
+        <span class="n">cif_chains_unique</span> <span class="o">=</span> <span class="n">pd</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">cif_chains</span><span class="p">)</span>
+        <span class="k">assert</span> <span class="p">(</span>
+            <span class="n">chain1</span> <span class="ow">in</span> <span class="n">cif_chains_unique</span>
+        <span class="p">),</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">chain1</span><span class="si">}</span><span class="s2"> not found in .cif chains: </span><span class="si">{</span><span class="n">cif_chains_unique</span><span class="si">}</span><span class="s2">"</span>
+        <span class="k">assert</span> <span class="p">(</span>
+            <span class="n">chain2</span> <span class="ow">in</span> <span class="n">cif_chains_unique</span>
+        <span class="p">),</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">chain2</span><span class="si">}</span><span class="s2"> not found in .cif chains: </span><span class="si">{</span><span class="n">cif_chains_unique</span><span class="si">}</span><span class="s2">"</span>
+        <span class="k">assert</span> <span class="n">chain1</span> <span class="o">!=</span> <span class="n">chain2</span><span class="p">,</span> <span class="s2">"ipSAE is undefined for the case chain1==chain2"</span>
+        <span class="n">d0_values</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"d0res"</span><span class="p">,</span> <span class="s2">"d0dom"</span><span class="p">,</span> <span class="s2">"d0chn"</span><span class="p">]</span>
+        <span class="k">assert</span> <span class="n">d0</span> <span class="ow">in</span> <span class="n">d0_values</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"Invalid d0 value </span><span class="si">{</span><span class="n">d0</span><span class="si">}</span><span class="s2">. Valid choices are: </span><span class="si">{</span><span class="n">d0_values</span><span class="si">}</span><span class="s2">"</span>
+
+        <span class="n">ipsae_dict</span> <span class="o">=</span> <span class="n">ipsae</span><span class="p">(</span>
+            <span class="n">residues</span><span class="o">=</span><span class="n">residues</span><span class="p">,</span>
+            <span class="n">chains</span><span class="o">=</span><span class="n">cif_chains</span><span class="p">,</span>
+            <span class="n">pae_matrix</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">_read</span><span class="p">(</span><span class="s2">"pae"</span><span class="p">,</span> <span class="n">seed</span><span class="p">,</span> <span class="n">sample</span><span class="p">),</span>
+            <span class="n">pae_cutoff</span><span class="o">=</span><span class="n">pae_cutoff</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">ipsae_df</span> <span class="o">=</span> <span class="n">ipsae_dict</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="sa">f</span><span class="s2">"ipsae_</span><span class="si">{</span><span class="n">d0</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">ipsae_df</span><span class="o">.</span><span class="n">loc</span><span class="p">[</span><span class="n">chain1</span><span class="p">,</span> <span class="n">chain2</span><span class="p">]</span>
+
+    <span class="c1"># ------------------------------------------------------------------</span>
+    <span class="c1"># Ensemble helpers</span>
+    <span class="c1"># ------------------------------------------------------------------</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_get_all</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">metric</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Evaluate a per-member metric on every (seed, sample) in the ensemble</span>
+<span class="sd">        and collect the results into a dict keyed by "seed-X_sample-Y".</span>
+
+<span class="sd">        Parameters</span>
+<span class="sd">        ----------</span>
+<span class="sd">        metric : callable</span>
+<span class="sd">            Per-member method with signature `(seed, sample, **kwargs) -&gt; float`</span>
+<span class="sd">            (e.g. `self._ptm`).</span>
 <span class="sd">        **kwargs</span>
-<span class="sd">            Forwarded to the underlying method call.</span>
+<span class="sd">            Forwarded to `metric`.</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
@@ -558,35 +978,35 @@
 <span class="sd">            One value per member of the ensemble.</span>
 <span class="sd">        """</span>
         <span class="k">return</span> <span class="p">{</span>
-            <span class="n">id_</span><span class="p">:</span> <span class="nb">getattr</span><span class="p">(</span><span class="n">af3_result</span><span class="p">,</span> <span class="n">method_name</span><span class="p">)(</span><span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
-            <span class="k">for</span> <span class="n">id_</span><span class="p">,</span> <span class="n">af3_result</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">af3_results</span><span class="o">.</span><span class="n">items</span><span class="p">()</span>
+            <span class="n">member_key</span><span class="p">(</span><span class="n">seed</span><span class="p">,</span> <span class="n">sample</span><span class="p">):</span> <span class="n">metric</span><span class="p">(</span><span class="n">seed</span><span class="p">,</span> <span class="n">sample</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">seed</span><span class="p">,</span> <span class="n">sample</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">members</span>
         <span class="p">}</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_get_ensemble</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
-        <span class="n">method_name</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">metric</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span>
         <span class="n">ensemble_agg</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">,</span>
         <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>
-<span class="sd">        Call `method_name` on every AF3Result in the ensemble and aggregate</span>
-<span class="sd">        the resulting values with `ensemble_agg`.</span>
+<span class="sd">        Evaluate a per-member metric on every member and aggregate the</span>
+<span class="sd">        resulting values with `ensemble_agg`.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
-<span class="sd">        method_name : str</span>
-<span class="sd">            Name of the method to call on each `AF3Result` (e.g. "get_ptm").</span>
+<span class="sd">        metric : callable</span>
+<span class="sd">            Per-member method with signature `(seed, sample, **kwargs) -&gt; float`.</span>
 <span class="sd">        ensemble_agg : callable, default=np.mean</span>
 <span class="sd">            Aggregation function to apply across the ensemble of values.</span>
 <span class="sd">        **kwargs</span>
-<span class="sd">            Forwarded to the underlying method call.</span>
+<span class="sd">            Forwarded to `metric`.</span>
 
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
 <span class="sd">        float</span>
 <span class="sd">            Ensemble-aggregated score.</span>
 <span class="sd">        """</span>
-        <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_get_all</span><span class="p">(</span><span class="n">method_name</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span><span class="o">.</span><span class="n">values</span><span class="p">()))</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_get_all</span><span class="p">(</span><span class="n">metric</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span><span class="o">.</span><span class="n">values</span><span class="p">()))</span>
         <span class="k">return</span> <span class="n">ensemble_agg</span><span class="p">(</span><span class="n">values</span><span class="p">)</span>
 
     <span class="c1"># ------------------------------------------------------------------</span>
@@ -608,14 +1028,14 @@
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
 <span class="sd">        dict[str, float]</span>
-<span class="sd">            ptm scores for each AF3 Result.</span>
+<span class="sd">            ptm scores for each member of the ensemble.</span>
 
 <span class="sd">        Raises</span>
 <span class="sd">        ------</span>
 <span class="sd">        ValueError</span>
 <span class="sd">            If `chain` is invalid based on the data</span>
 <span class="sd">        """</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_all</span><span class="p">(</span><span class="s2">"get_ptm"</span><span class="p">,</span> <span class="n">chain</span><span class="o">=</span><span class="n">chain</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_all</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_ptm</span><span class="p">,</span> <span class="n">chain</span><span class="o">=</span><span class="n">chain</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="AF3Ensemble.get_ensemble_ptm">
@@ -646,7 +1066,7 @@
 <span class="sd">        ValueError</span>
 <span class="sd">            If `chain` is invalid based on the data</span>
 <span class="sd">        """</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_ensemble</span><span class="p">(</span><span class="s2">"get_ptm"</span><span class="p">,</span> <span class="n">ensemble_agg</span><span class="o">=</span><span class="n">ensemble_agg</span><span class="p">,</span> <span class="n">chain</span><span class="o">=</span><span class="n">chain</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_ensemble</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_ptm</span><span class="p">,</span> <span class="n">ensemble_agg</span><span class="o">=</span><span class="n">ensemble_agg</span><span class="p">,</span> <span class="n">chain</span><span class="o">=</span><span class="n">chain</span><span class="p">)</span></div>
 
 
     <span class="c1"># ------------------------------------------------------------------</span>
@@ -670,14 +1090,14 @@
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
 <span class="sd">        dict[str, float]</span>
-<span class="sd">            iptm scores for each AF3 Result.</span>
+<span class="sd">            iptm scores for each member of the ensemble.</span>
 
 <span class="sd">        Raises</span>
 <span class="sd">        ------</span>
 <span class="sd">        ValueError</span>
 <span class="sd">            If `chain1` or `chain2` is invalid based on the data</span>
 <span class="sd">        """</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_all</span><span class="p">(</span><span class="s2">"get_iptm"</span><span class="p">,</span> <span class="n">chain1</span><span class="o">=</span><span class="n">chain1</span><span class="p">,</span> <span class="n">chain2</span><span class="o">=</span><span class="n">chain2</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_all</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_iptm</span><span class="p">,</span> <span class="n">chain1</span><span class="o">=</span><span class="n">chain1</span><span class="p">,</span> <span class="n">chain2</span><span class="o">=</span><span class="n">chain2</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="AF3Ensemble.get_ensemble_iptm">
@@ -710,7 +1130,7 @@
 <span class="sd">            If `chain` is invalid based on the data</span>
 <span class="sd">        """</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_ensemble</span><span class="p">(</span>
-            <span class="s2">"get_iptm"</span><span class="p">,</span> <span class="n">ensemble_agg</span><span class="o">=</span><span class="n">ensemble_agg</span><span class="p">,</span> <span class="n">chain1</span><span class="o">=</span><span class="n">chain1</span><span class="p">,</span> <span class="n">chain2</span><span class="o">=</span><span class="n">chain2</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_iptm</span><span class="p">,</span> <span class="n">ensemble_agg</span><span class="o">=</span><span class="n">ensemble_agg</span><span class="p">,</span> <span class="n">chain1</span><span class="o">=</span><span class="n">chain1</span><span class="p">,</span> <span class="n">chain2</span><span class="o">=</span><span class="n">chain2</span>
         <span class="p">)</span></div>
 
 
@@ -724,6 +1144,7 @@
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">chain</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">tokens</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">subsequence</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">agg</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""</span>
@@ -738,6 +1159,10 @@
 <span class="sd">            If provided, computes the pae for specific tokens.</span>
 <span class="sd">            If None, returns the score across all tokens (residues) in the structure.</span>
 <span class="sd">            Cannot be used in combination with "chain"</span>
+<span class="sd">        subsequence : str, optional</span>
+<span class="sd">            If provided, computes the pae for this subsequence of `chain`.</span>
+<span class="sd">            Requires `chain`; the subsequence must occur exactly once in it.</span>
+<span class="sd">            Cannot be used in combination with `tokens`.</span>
 <span class="sd">        agg : callable, default=np.mean</span>
 <span class="sd">            Aggregation function to apply to the selected values.</span>
 
@@ -751,7 +1176,8 @@
 <span class="sd">        ValueError</span>
 <span class="sd">            If both `chain` and `tokens` are provided, or if either argument is invalid based on the data</span>
 <span class="sd">        """</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_all</span><span class="p">(</span><span class="s2">"get_pae"</span><span class="p">,</span> <span class="n">chain</span><span class="o">=</span><span class="n">chain</span><span class="p">,</span> <span class="n">tokens</span><span class="o">=</span><span class="n">tokens</span><span class="p">,</span> <span class="n">agg</span><span class="o">=</span><span class="n">agg</span><span class="p">)</span></div>
+        <span class="n">selector</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pick_tokens</span><span class="p">(</span><span class="n">chain</span><span class="p">,</span> <span class="n">tokens</span><span class="p">,</span> <span class="n">subsequence</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_all</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_pae</span><span class="p">,</span> <span class="n">agg</span><span class="o">=</span><span class="n">agg</span><span class="p">,</span> <span class="o">**</span><span class="n">selector</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="AF3Ensemble.get_ensemble_pae">
@@ -760,6 +1186,7 @@
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">chain</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">tokens</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">subsequence</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">agg</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">,</span>
         <span class="n">ensemble_agg</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
@@ -775,6 +1202,10 @@
 <span class="sd">            If provided, computes the pae for specific tokens.</span>
 <span class="sd">            If None, returns the score across all tokens (residues) in the structure.</span>
 <span class="sd">            Cannot be used in combination with "chain"</span>
+<span class="sd">        subsequence : str, optional</span>
+<span class="sd">            If provided, computes the pae for this subsequence of `chain`.</span>
+<span class="sd">            Requires `chain`; the subsequence must occur exactly once in it.</span>
+<span class="sd">            Cannot be used in combination with `tokens`.</span>
 <span class="sd">        agg : callable, default=np.mean</span>
 <span class="sd">            Aggregation function to apply to the selected values.</span>
 <span class="sd">        ensemble_agg : callable, default=np.mean</span>
@@ -791,12 +1222,12 @@
 <span class="sd">        ValueError</span>
 <span class="sd">            If both `chain` and `tokens` are provided, or if either argument is invalid based on the data</span>
 <span class="sd">        """</span>
+        <span class="n">selector</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pick_tokens</span><span class="p">(</span><span class="n">chain</span><span class="p">,</span> <span class="n">tokens</span><span class="p">,</span> <span class="n">subsequence</span><span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_ensemble</span><span class="p">(</span>
-            <span class="s2">"get_pae"</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_pae</span><span class="p">,</span>
             <span class="n">ensemble_agg</span><span class="o">=</span><span class="n">ensemble_agg</span><span class="p">,</span>
-            <span class="n">chain</span><span class="o">=</span><span class="n">chain</span><span class="p">,</span>
-            <span class="n">tokens</span><span class="o">=</span><span class="n">tokens</span><span class="p">,</span>
             <span class="n">agg</span><span class="o">=</span><span class="n">agg</span><span class="p">,</span>
+            <span class="o">**</span><span class="n">selector</span><span class="p">,</span>
         <span class="p">)</span></div>
 
 
@@ -812,6 +1243,8 @@
         <span class="n">chain2</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">tokens1</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">tokens2</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">subsequence1</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">subsequence2</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">agg</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""</span>
@@ -825,6 +1258,10 @@
 <span class="sd">        tokens1, tokens2 : list[int], optional</span>
 <span class="sd">            If provided, computes the ipae for this specific pair of token lists.</span>
 <span class="sd">            Only optional if `chain1` and `chain2` are provided</span>
+<span class="sd">        subsequence1, subsequence2 : str, optional</span>
+<span class="sd">            If provided, restricts the corresponding side to this subsequence of</span>
+<span class="sd">            `chain1` / `chain2`. Each must occur exactly once in its chain. A side</span>
+<span class="sd">            without a subsequence uses its whole chain. Requires `chain1` and `chain2`.</span>
 <span class="sd">        agg : callable, default=np.mean</span>
 <span class="sd">            Aggregation function to apply to the selected values.</span>
 
@@ -838,14 +1275,10 @@
 <span class="sd">        ValueError</span>
 <span class="sd">            If neither `chain` and `tokens` are provided, both are provided, or if either argument is invalid based on the data</span>
 <span class="sd">        """</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_all</span><span class="p">(</span>
-            <span class="s2">"get_ipae"</span><span class="p">,</span>
-            <span class="n">chain1</span><span class="o">=</span><span class="n">chain1</span><span class="p">,</span>
-            <span class="n">chain2</span><span class="o">=</span><span class="n">chain2</span><span class="p">,</span>
-            <span class="n">tokens1</span><span class="o">=</span><span class="n">tokens1</span><span class="p">,</span>
-            <span class="n">tokens2</span><span class="o">=</span><span class="n">tokens2</span><span class="p">,</span>
-            <span class="n">agg</span><span class="o">=</span><span class="n">agg</span><span class="p">,</span>
-        <span class="p">)</span></div>
+        <span class="n">selector</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pick_pair</span><span class="p">(</span>
+            <span class="n">chain1</span><span class="p">,</span> <span class="n">chain2</span><span class="p">,</span> <span class="n">tokens1</span><span class="p">,</span> <span class="n">tokens2</span><span class="p">,</span> <span class="n">subsequence1</span><span class="p">,</span> <span class="n">subsequence2</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_all</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_ipae</span><span class="p">,</span> <span class="n">agg</span><span class="o">=</span><span class="n">agg</span><span class="p">,</span> <span class="o">**</span><span class="n">selector</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="AF3Ensemble.get_ensemble_ipae">
@@ -856,6 +1289,8 @@
         <span class="n">chain2</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">tokens1</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">tokens2</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">subsequence1</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">subsequence2</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">agg</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">,</span>
         <span class="n">ensemble_agg</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
@@ -870,6 +1305,10 @@
 <span class="sd">        tokens1, tokens2 : list[int], optional</span>
 <span class="sd">            If provided, computes the ipae for this specific pair of token lists.</span>
 <span class="sd">            Only optional if `chain1` and `chain2` are provided</span>
+<span class="sd">        subsequence1, subsequence2 : str, optional</span>
+<span class="sd">            If provided, restricts the corresponding side to this subsequence of</span>
+<span class="sd">            `chain1` / `chain2`. Each must occur exactly once in its chain. A side</span>
+<span class="sd">            without a subsequence uses its whole chain. Requires `chain1` and `chain2`.</span>
 <span class="sd">        agg : callable, default=np.mean</span>
 <span class="sd">            Aggregation function to apply to the selected values.</span>
 <span class="sd">        ensemble_agg : callable, default=np.mean</span>
@@ -885,14 +1324,14 @@
 <span class="sd">        ValueError</span>
 <span class="sd">            If neither `chain` and `tokens` are provided, both are provided, or if either argument is invalid based on the data</span>
 <span class="sd">        """</span>
+        <span class="n">selector</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pick_pair</span><span class="p">(</span>
+            <span class="n">chain1</span><span class="p">,</span> <span class="n">chain2</span><span class="p">,</span> <span class="n">tokens1</span><span class="p">,</span> <span class="n">tokens2</span><span class="p">,</span> <span class="n">subsequence1</span><span class="p">,</span> <span class="n">subsequence2</span>
+        <span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_ensemble</span><span class="p">(</span>
-            <span class="s2">"get_ipae"</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_ipae</span><span class="p">,</span>
             <span class="n">ensemble_agg</span><span class="o">=</span><span class="n">ensemble_agg</span><span class="p">,</span>
-            <span class="n">chain1</span><span class="o">=</span><span class="n">chain1</span><span class="p">,</span>
-            <span class="n">chain2</span><span class="o">=</span><span class="n">chain2</span><span class="p">,</span>
-            <span class="n">tokens1</span><span class="o">=</span><span class="n">tokens1</span><span class="p">,</span>
-            <span class="n">tokens2</span><span class="o">=</span><span class="n">tokens2</span><span class="p">,</span>
             <span class="n">agg</span><span class="o">=</span><span class="n">agg</span><span class="p">,</span>
+            <span class="o">**</span><span class="n">selector</span><span class="p">,</span>
         <span class="p">)</span></div>
 
 
@@ -906,12 +1345,13 @@
         <span class="bp">self</span><span class="p">,</span> <span class="n">chain1</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">chain2</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">pae_cutoff</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mi">10</span><span class="p">,</span> <span class="n">d0</span><span class="o">=</span><span class="s2">"d0res"</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""</span>
-<span class="sd">        Return the ipase score for all members of the ensemble.</span>
+<span class="sd">        Return the ipsae score for all members of the ensemble.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 <span class="sd">        chain1, chain2 : str</span>
 <span class="sd">            Computes the ipsae for this specific pair of chains.</span>
+<span class="sd">            Note that the score is asymmetric so the order of chains matters.</span>
 <span class="sd">        pae_cutoff : float, default=10</span>
 <span class="sd">            PAE cutoff (in Angstroms) passed through to the ipSAE calculation.</span>
 <span class="sd">        d0: str, default=d0res</span>
@@ -922,7 +1362,7 @@
 <span class="sd">        Returns</span>
 <span class="sd">        -------</span>
 <span class="sd">        dict[str, float]</span>
-<span class="sd">            ipsae scores for each AF3 Result.</span>
+<span class="sd">            ipsae scores for each member of the ensemble.</span>
 
 <span class="sd">        Raises</span>
 <span class="sd">        ------</span>
@@ -930,7 +1370,7 @@
 <span class="sd">            If `chain1` or `chain2` is invalid based on the data</span>
 <span class="sd">        """</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_all</span><span class="p">(</span>
-            <span class="s2">"get_ipsae"</span><span class="p">,</span> <span class="n">chain1</span><span class="o">=</span><span class="n">chain1</span><span class="p">,</span> <span class="n">chain2</span><span class="o">=</span><span class="n">chain2</span><span class="p">,</span> <span class="n">pae_cutoff</span><span class="o">=</span><span class="n">pae_cutoff</span><span class="p">,</span> <span class="n">d0</span><span class="o">=</span><span class="n">d0</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_ipsae</span><span class="p">,</span> <span class="n">chain1</span><span class="o">=</span><span class="n">chain1</span><span class="p">,</span> <span class="n">chain2</span><span class="o">=</span><span class="n">chain2</span><span class="p">,</span> <span class="n">pae_cutoff</span><span class="o">=</span><span class="n">pae_cutoff</span><span class="p">,</span> <span class="n">d0</span><span class="o">=</span><span class="n">d0</span>
         <span class="p">)</span></div>
 
 
@@ -972,7 +1412,7 @@
 <span class="sd">            If `chain` is invalid based on the data</span>
 <span class="sd">        """</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_ensemble</span><span class="p">(</span>
-            <span class="s2">"get_ipsae"</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_ipsae</span><span class="p">,</span>
             <span class="n">ensemble_agg</span><span class="o">=</span><span class="n">ensemble_agg</span><span class="p">,</span>
             <span class="n">chain1</span><span class="o">=</span><span class="n">chain1</span><span class="p">,</span>
             <span class="n">chain2</span><span class="o">=</span><span class="n">chain2</span><span class="p">,</span>
@@ -993,6 +1433,8 @@
         <span class="n">chain2</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">tokens1</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">tokens2</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">subsequence1</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">subsequence2</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">agg</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""</span>
@@ -1006,6 +1448,10 @@
 <span class="sd">        tokens1, tokens2 : list[int], optional</span>
 <span class="sd">            If provided, computes the contact probs for this specific pair of token lists.</span>
 <span class="sd">            Only optional if `chain1` and `chain2` are provided</span>
+<span class="sd">        subsequence1, subsequence2 : str, optional</span>
+<span class="sd">            If provided, restricts the corresponding side to this subsequence of</span>
+<span class="sd">            `chain1` / `chain2`. Each must occur exactly once in its chain. A side</span>
+<span class="sd">            without a subsequence uses its whole chain. Requires `chain1` and `chain2`.</span>
 <span class="sd">        agg : callable, default=np.mean</span>
 <span class="sd">            Aggregation function to apply to the selected values.</span>
 
@@ -1019,14 +1465,10 @@
 <span class="sd">        ValueError</span>
 <span class="sd">            If neither `chain` and `tokens` are provided, both are provided, or if either argument is invalid based on the data</span>
 <span class="sd">        """</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_all</span><span class="p">(</span>
-            <span class="s2">"get_contact_probs"</span><span class="p">,</span>
-            <span class="n">chain1</span><span class="o">=</span><span class="n">chain1</span><span class="p">,</span>
-            <span class="n">chain2</span><span class="o">=</span><span class="n">chain2</span><span class="p">,</span>
-            <span class="n">tokens1</span><span class="o">=</span><span class="n">tokens1</span><span class="p">,</span>
-            <span class="n">tokens2</span><span class="o">=</span><span class="n">tokens2</span><span class="p">,</span>
-            <span class="n">agg</span><span class="o">=</span><span class="n">agg</span><span class="p">,</span>
-        <span class="p">)</span></div>
+        <span class="n">selector</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pick_pair</span><span class="p">(</span>
+            <span class="n">chain1</span><span class="p">,</span> <span class="n">chain2</span><span class="p">,</span> <span class="n">tokens1</span><span class="p">,</span> <span class="n">tokens2</span><span class="p">,</span> <span class="n">subsequence1</span><span class="p">,</span> <span class="n">subsequence2</span>
+        <span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_all</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_contact_probs</span><span class="p">,</span> <span class="n">agg</span><span class="o">=</span><span class="n">agg</span><span class="p">,</span> <span class="o">**</span><span class="n">selector</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="AF3Ensemble.get_ensemble_contact_probs">
@@ -1037,6 +1479,8 @@
         <span class="n">chain2</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">tokens1</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">tokens2</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">subsequence1</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">subsequence2</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">agg</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">,</span>
         <span class="n">ensemble_agg</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
@@ -1051,6 +1495,10 @@
 <span class="sd">        tokens1, tokens2 : list[int], optional</span>
 <span class="sd">            If provided, computes the contact probs for this specific pair of token lists.</span>
 <span class="sd">            Only optional if `chain1` and `chain2` are provided</span>
+<span class="sd">        subsequence1, subsequence2 : str, optional</span>
+<span class="sd">            If provided, restricts the corresponding side to this subsequence of</span>
+<span class="sd">            `chain1` / `chain2`. Each must occur exactly once in its chain. A side</span>
+<span class="sd">            without a subsequence uses its whole chain. Requires `chain1` and `chain2`.</span>
 <span class="sd">        agg : callable, default=np.mean</span>
 <span class="sd">            Aggregation function to apply to the selected values.</span>
 <span class="sd">        ensemble_agg : callable, default=np.mean</span>
@@ -1066,14 +1514,14 @@
 <span class="sd">        ValueError</span>
 <span class="sd">            If neither `chain` and `tokens` are provided, both are provided, or if either argument is invalid based on the data</span>
 <span class="sd">        """</span>
+        <span class="n">selector</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pick_pair</span><span class="p">(</span>
+            <span class="n">chain1</span><span class="p">,</span> <span class="n">chain2</span><span class="p">,</span> <span class="n">tokens1</span><span class="p">,</span> <span class="n">tokens2</span><span class="p">,</span> <span class="n">subsequence1</span><span class="p">,</span> <span class="n">subsequence2</span>
+        <span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_ensemble</span><span class="p">(</span>
-            <span class="s2">"get_contact_probs"</span><span class="p">,</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_contact_probs</span><span class="p">,</span>
             <span class="n">ensemble_agg</span><span class="o">=</span><span class="n">ensemble_agg</span><span class="p">,</span>
-            <span class="n">chain1</span><span class="o">=</span><span class="n">chain1</span><span class="p">,</span>
-            <span class="n">chain2</span><span class="o">=</span><span class="n">chain2</span><span class="p">,</span>
-            <span class="n">tokens1</span><span class="o">=</span><span class="n">tokens1</span><span class="p">,</span>
-            <span class="n">tokens2</span><span class="o">=</span><span class="n">tokens2</span><span class="p">,</span>
             <span class="n">agg</span><span class="o">=</span><span class="n">agg</span><span class="p">,</span>
+            <span class="o">**</span><span class="n">selector</span><span class="p">,</span>
         <span class="p">)</span></div>
 
 
@@ -1087,6 +1535,7 @@
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">chain</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">atoms</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">subsequence</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">agg</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""</span>
@@ -1101,6 +1550,10 @@
 <span class="sd">            If provided, computes the plddt for specific atoms.</span>
 <span class="sd">            If None, returns the score across all atoms in the structure.</span>
 <span class="sd">            Cannot be used in combination with "chain"</span>
+<span class="sd">        subsequence : str, optional</span>
+<span class="sd">            If provided, computes the plddt for this subsequence of `chain`.</span>
+<span class="sd">            Requires `chain`; the subsequence must occur exactly once in it.</span>
+<span class="sd">            Cannot be used in combination with `atoms`.</span>
 <span class="sd">        agg : callable, default=np.mean</span>
 <span class="sd">            Aggregation function to apply to the selected values.</span>
 
@@ -1114,7 +1567,8 @@
 <span class="sd">        ValueError</span>
 <span class="sd">            If both `chain` and `atoms` are provided, or if either argument is invalid based on the data</span>
 <span class="sd">        """</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_all</span><span class="p">(</span><span class="s2">"get_plddt"</span><span class="p">,</span> <span class="n">chain</span><span class="o">=</span><span class="n">chain</span><span class="p">,</span> <span class="n">atoms</span><span class="o">=</span><span class="n">atoms</span><span class="p">,</span> <span class="n">agg</span><span class="o">=</span><span class="n">agg</span><span class="p">)</span></div>
+        <span class="n">selector</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pick_atoms</span><span class="p">(</span><span class="n">chain</span><span class="p">,</span> <span class="n">atoms</span><span class="p">,</span> <span class="n">subsequence</span><span class="p">)</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_all</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_plddt</span><span class="p">,</span> <span class="n">agg</span><span class="o">=</span><span class="n">agg</span><span class="p">,</span> <span class="o">**</span><span class="n">selector</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="AF3Ensemble.get_ensemble_plddt">
@@ -1123,6 +1577,7 @@
         <span class="bp">self</span><span class="p">,</span>
         <span class="n">chain</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">atoms</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">subsequence</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">agg</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">,</span>
         <span class="n">ensemble_agg</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
@@ -1133,11 +1588,15 @@
 <span class="sd">        ----------</span>
 <span class="sd">        chain : str, optional</span>
 <span class="sd">            If provided, computes the plddt for this specific chain.</span>
-<span class="sd">            If None, returns the score across all tokens (residues) in the structure.</span>
+<span class="sd">            If None, returns the score across all atoms in the structure.</span>
 <span class="sd">        atoms : list[int], optional</span>
 <span class="sd">            If provided, computes the plddt for specific atoms.</span>
 <span class="sd">            If None, returns the score across all atoms in the structure.</span>
 <span class="sd">            Cannot be used in combination with "chain"</span>
+<span class="sd">        subsequence : str, optional</span>
+<span class="sd">            If provided, computes the plddt for this subsequence of `chain`.</span>
+<span class="sd">            Requires `chain`; the subsequence must occur exactly once in it.</span>
+<span class="sd">            Cannot be used in combination with `atoms`.</span>
 <span class="sd">        agg : callable, default=np.mean</span>
 <span class="sd">            Aggregation function to apply to the selected values.</span>
 <span class="sd">        ensemble_agg : callable, default=np.mean</span>
@@ -1153,165 +1612,81 @@
 <span class="sd">        ValueError</span>
 <span class="sd">            If both `chain` and `atoms` are provided, or if either argument is invalid based on the data</span>
 <span class="sd">        """</span>
+        <span class="n">selector</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pick_atoms</span><span class="p">(</span><span class="n">chain</span><span class="p">,</span> <span class="n">atoms</span><span class="p">,</span> <span class="n">subsequence</span><span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_ensemble</span><span class="p">(</span>
-            <span class="s2">"get_plddt"</span><span class="p">,</span> <span class="n">ensemble_agg</span><span class="o">=</span><span class="n">ensemble_agg</span><span class="p">,</span> <span class="n">chain</span><span class="o">=</span><span class="n">chain</span><span class="p">,</span> <span class="n">atoms</span><span class="o">=</span><span class="n">atoms</span><span class="p">,</span> <span class="n">agg</span><span class="o">=</span><span class="n">agg</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">_plddt</span><span class="p">,</span> <span class="n">ensemble_agg</span><span class="o">=</span><span class="n">ensemble_agg</span><span class="p">,</span> <span class="n">agg</span><span class="o">=</span><span class="n">agg</span><span class="p">,</span> <span class="o">**</span><span class="n">selector</span>
         <span class="p">)</span></div>
 
 
-<div class="viewcode-block" id="AF3Ensemble.load_af3_result">
-<a class="viewcode-back" href="../../generated/foldkit.af3_ensemble.AF3Ensemble.html#foldkit.af3_ensemble.AF3Ensemble.load_af3_result">[docs]</a>
+    <span class="c1"># ------------------------------------------------------------------</span>
+    <span class="c1"># Object Creation Factory Methods</span>
+    <span class="c1"># ------------------------------------------------------------------</span>
+
+<div class="viewcode-block" id="AF3Ensemble.from_h5">
+<a class="viewcode-back" href="../../generated/foldkit.af3_ensemble.AF3Ensemble.html#foldkit.af3_ensemble.AF3Ensemble.from_h5">[docs]</a>
     <span class="nd">@staticmethod</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">load_af3_result</span><span class="p">(</span><span class="n">result_dir</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">id</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"AF3Ensemble"</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""</span>
-<span class="sd">        Generate an AF3Ensemble for each of the samples from a run on the AF3 webserver.</span>
-<span class="sd">        Parameters</span>
-<span class="sd">        ----------</span>
-<span class="sd">            result_dir: path to directory storing results.</span>
-<span class="sd">            id: optional ID. If unset, will set to directory name</span>
-<span class="sd">        Returns</span>
-<span class="sd">        -------</span>
-<span class="sd">        AF3Ensemble</span>
-<span class="sd">            loaded AF3Ensemble</span>
-
-<span class="sd">        """</span>
-        <span class="n">result_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">result_dir</span><span class="p">)</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">result_dir</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
-            <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"Result directory not found: </span><span class="si">{</span><span class="n">result_dir</span><span class="si">}</span><span class="s2"> does not exist or is not a directory"</span>
-            <span class="p">)</span>
-        <span class="n">new_ensemble</span> <span class="o">=</span> <span class="n">AF3Ensemble</span><span class="p">()</span>
-        <span class="nb">id</span> <span class="o">=</span> <span class="nb">id</span> <span class="k">if</span> <span class="nb">id</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">result_dir</span><span class="o">.</span><span class="n">name</span>
-        <span class="n">new_ensemble</span><span class="o">.</span><span class="n">_build_from_af3_output</span><span class="p">(</span><span class="nb">id</span><span class="p">,</span> <span class="n">result_dir</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">new_ensemble</span></div>
-
-
-<div class="viewcode-block" id="AF3Ensemble.load_compressed_result">
-<a class="viewcode-back" href="../../generated/foldkit.af3_ensemble.AF3Ensemble.html#foldkit.af3_ensemble.AF3Ensemble.load_compressed_result">[docs]</a>
-    <span class="nd">@staticmethod</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">load_compressed_result</span><span class="p">(</span>
-        <span class="n">result_dir</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="nb">id</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">from_h5</span><span class="p">(</span>
+        <span class="n">h5_path</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
+        <span class="n">cif_dir</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"AF3Ensemble"</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>
-<span class="sd">        Generate an AF3Ensemble for each of the samples stored via export.</span>
-<span class="sd">        Parameters</span>
-<span class="sd">        ----------</span>
-<span class="sd">            result_dir: path to directory storing results.</span>
-<span class="sd">            id: optional ID. If unset, will set to directory name</span>
-<span class="sd">        Returns</span>
-<span class="sd">        -------</span>
-<span class="sd">        AF3Ensemble</span>
-<span class="sd">            loaded AF3Ensemble</span>
-<span class="sd">        """</span>
-        <span class="n">result_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">result_dir</span><span class="p">)</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">result_dir</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
-            <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"Result directory not found: </span><span class="si">{</span><span class="n">result_dir</span><span class="si">}</span><span class="s2"> does not exist or is not a directory"</span>
-            <span class="p">)</span>
-        <span class="n">new_ensemble</span> <span class="o">=</span> <span class="n">AF3Ensemble</span><span class="p">()</span>
-        <span class="nb">id</span> <span class="o">=</span> <span class="nb">id</span> <span class="k">if</span> <span class="nb">id</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">result_dir</span><span class="o">.</span><span class="n">name</span>
-        <span class="n">new_ensemble</span><span class="o">.</span><span class="n">_build_from_af3_output</span><span class="p">(</span><span class="nb">id</span><span class="p">,</span> <span class="n">result_dir</span><span class="p">,</span> <span class="n">compressed</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">new_ensemble</span></div>
-
-
-<div class="viewcode-block" id="AF3Ensemble.load_webserver_result">
-<a class="viewcode-back" href="../../generated/foldkit.af3_ensemble.AF3Ensemble.html#foldkit.af3_ensemble.AF3Ensemble.load_webserver_result">[docs]</a>
-    <span class="nd">@staticmethod</span>
-    <span class="k">def</span><span class="w"> </span><span class="nf">load_webserver_result</span><span class="p">(</span>
-        <span class="n">result_dir</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">seed</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="n">id_stem</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"AF3Ensemble"</span><span class="p">:</span>
-<span class="w">        </span><span class="sd">"""</span>
-<span class="sd">        Generate an AF3Ensemble for each of the samples from a run on the AF3 webserver.</span>
+<span class="sd">        Build an AF3Ensemble from a {job_name}.h5 file. Every (seed, sample)</span>
+<span class="sd">        stored in the file becomes a member of the ensemble.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
-<span class="sd">            result_dir: path to directory storing results.</span>
-<span class="sd">            seed: Model seed. If unset, will try to infer these from a request file in result_dir.</span>
-<span class="sd">            id_stem: Job name. If unset, will try to infer these from a request file in result_dir.</span>
-<span class="sd">        Returns</span>
-<span class="sd">        -------</span>
-<span class="sd">        AF3Ensemble</span>
-<span class="sd">            loaded AF3Ensemble</span>
+<span class="sd">        h5_path : str | Path</span>
+<span class="sd">            Path to the .h5 produced by the compression script.</span>
+<span class="sd">        cif_dir : str | Path, optional</span>
+<span class="sd">            Directory holding the "{job_name}_seed-{seed}_sample-{sample}_model.cif.zst"</span>
+<span class="sd">            files. Defaults to the h5's directory. Structures are loaded lazily,</span>
+<span class="sd">            so a missing .cif only raises when ipSAE needs it.</span>
 <span class="sd">        """</span>
-
-        <span class="n">result_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">result_dir</span><span class="p">)</span>
-        <span class="k">if</span> <span class="ow">not</span> <span class="n">result_dir</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
-            <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"Result directory not found: </span><span class="si">{</span><span class="n">result_dir</span><span class="si">}</span><span class="s2"> or is not a directory"</span>
-            <span class="p">)</span>
-
+        <span class="n">h5</span> <span class="o">=</span> <span class="n">AF3H5</span><span class="p">(</span><span class="n">h5_path</span><span class="p">)</span>
         <span class="n">new_ensemble</span> <span class="o">=</span> <span class="n">AF3Ensemble</span><span class="p">()</span>
-        <span class="n">new_ensemble</span><span class="o">.</span><span class="n">top_level_directory</span> <span class="o">=</span> <span class="n">result_dir</span>
-
-        <span class="c1"># load from webserver results</span>
-        <span class="n">summary_files</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">result_dir</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*summary_confidences*.json"</span><span class="p">))</span>
-        <span class="k">if</span> <span class="n">seed</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">id_stem</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="n">request_files</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">result_dir</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*request*.json"</span><span class="p">))</span>
-            <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">request_files</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">"Expected exactly one request.json, found </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">request_files</span><span class="p">)</span><span class="si">}</span><span class="s2">."</span>
-                <span class="p">)</span>
-            <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">request_files</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">"r"</span><span class="p">)</span> <span class="k">as</span> <span class="n">request_json</span><span class="p">:</span>
-                <span class="n">request_json</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">request_json</span><span class="p">)</span>
-                <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">request_json</span><span class="p">)</span> <span class="o">!=</span> <span class="mi">1</span><span class="p">:</span>
-                    <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span>
-                        <span class="sa">f</span><span class="s2">"Expected exactly one request inside the JSON, found </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">request_json</span><span class="p">)</span><span class="si">}</span><span class="s2">."</span>
-                    <span class="p">)</span>
-                <span class="n">request</span> <span class="o">=</span> <span class="n">request_json</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-                <span class="n">id_stem</span> <span class="o">=</span> <span class="n">request</span><span class="p">[</span><span class="s2">"name"</span><span class="p">]</span> <span class="k">if</span> <span class="n">id_stem</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">id_stem</span>
-
-                <span class="n">seed</span> <span class="o">=</span> <span class="n">request</span><span class="p">[</span><span class="s2">"modelSeeds"</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">seed</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">seed</span>
-
-        <span class="n">num_samples</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">summary_files</span><span class="p">)</span>  <span class="c1"># usually this is 5</span>
-
-        <span class="n">new_ensemble</span><span class="o">.</span><span class="n">seeds</span> <span class="o">=</span> <span class="p">[</span><span class="n">seed</span><span class="p">]</span>
-        <span class="n">new_ensemble</span><span class="o">.</span><span class="n">samples</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="n">num_samples</span><span class="p">))</span>
-        <span class="n">new_ensemble</span><span class="o">.</span><span class="n">size</span> <span class="o">=</span> <span class="n">num_samples</span>
-        <span class="n">new_ensemble</span><span class="o">.</span><span class="n">id</span> <span class="o">=</span> <span class="n">id_stem</span>
-
-        <span class="c1"># Find full JSON</span>
-        <span class="n">full_files</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">result_dir</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*full_data*.json"</span><span class="p">))</span>
-        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">full_files</span><span class="p">)</span> <span class="o">!=</span> <span class="n">num_samples</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"Expected exactly </span><span class="si">{</span><span class="n">num_samples</span><span class="si">}</span><span class="s2"> full_data*.json (non-summary), found </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">full_files</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
-            <span class="p">)</span>
-        <span class="n">structure_files</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">result_dir</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*.cif"</span><span class="p">))</span>
-        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">structure_files</span><span class="p">)</span> <span class="o">!=</span> <span class="n">num_samples</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"Expected exactly </span><span class="si">{</span><span class="n">num_samples</span><span class="si">}</span><span class="s2"> *.cif files, found </span><span class="si">{</span><span class="nb">len</span><span class="p">(</span><span class="n">structure_files</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
-            <span class="p">)</span>
-
-        <span class="k">for</span> <span class="n">summary_file</span><span class="p">,</span> <span class="n">full_file</span><span class="p">,</span> <span class="n">structure_file</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span>
-            <span class="nb">sorted</span><span class="p">(</span><span class="n">summary_files</span><span class="p">),</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">full_files</span><span class="p">),</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">structure_files</span><span class="p">)</span>
-        <span class="p">):</span>
-
-            <span class="k">if</span> <span class="n">match</span> <span class="o">:=</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"summary_confidences_(\d)\.json"</span><span class="p">,</span> <span class="n">summary_file</span><span class="o">.</span><span class="n">name</span><span class="p">):</span>
-                <span class="n">sample_num</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span>
-            <span class="k">else</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
-                    <span class="sa">f</span><span class="s2">"Improperly formatted summary_confidences filename:</span><span class="se">\n</span><span class="si">{</span><span class="n">summary_file</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span>
-                <span class="p">)</span>
-
-            <span class="n">sample_stem</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">id_stem</span><span class="si">}</span><span class="s2">_seed</span><span class="si">{</span><span class="n">seed</span><span class="si">}</span><span class="s2">_sample</span><span class="si">{</span><span class="n">sample_num</span><span class="si">}</span><span class="s2">"</span>
-
-            <span class="n">res</span> <span class="o">=</span> <span class="n">AF3Result</span><span class="p">()</span>
-            <span class="n">res</span><span class="o">.</span><span class="n">_build_from_af3_output</span><span class="p">(</span>
-                <span class="nb">id</span><span class="o">=</span><span class="n">sample_stem</span><span class="p">,</span>
-                <span class="n">summary_json_path</span><span class="o">=</span><span class="n">summary_file</span><span class="p">,</span>
-                <span class="n">full_json_path</span><span class="o">=</span><span class="n">full_file</span><span class="p">,</span>
-                <span class="n">cif_path</span><span class="o">=</span><span class="n">structure_file</span><span class="p">,</span>
-            <span class="p">)</span>
-            <span class="n">new_ensemble</span><span class="o">.</span><span class="n">af3_results</span><span class="p">[</span><span class="sa">f</span><span class="s2">"seed-</span><span class="si">{</span><span class="n">seed</span><span class="si">}</span><span class="s2">_sample-</span><span class="si">{</span><span class="n">sample_num</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span> <span class="o">=</span> <span class="n">res</span>
-
-            <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">summary_file</span><span class="p">,</span> <span class="s2">"r"</span><span class="p">)</span> <span class="k">as</span> <span class="n">j</span><span class="p">:</span>
-                <span class="n">summary</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">j</span><span class="p">)</span>
-            <span class="n">ranking</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">summary</span><span class="p">[</span><span class="s2">"ranking_score"</span><span class="p">])</span>
-            <span class="n">new_ensemble</span><span class="o">.</span><span class="n">af3_ranking_scores</span><span class="p">[</span><span class="sa">f</span><span class="s2">"seed-</span><span class="si">{</span><span class="n">seed</span><span class="si">}</span><span class="s2">_sample-</span><span class="si">{</span><span class="n">sample_num</span><span class="si">}</span><span class="s2">"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span>
-                <span class="n">ranking</span>
-            <span class="p">)</span>
-
+        <span class="n">new_ensemble</span><span class="o">.</span><span class="n">_build_from_h5</span><span class="p">(</span><span class="n">h5</span><span class="o">=</span><span class="n">h5</span><span class="p">,</span> <span class="n">cif_dir</span><span class="o">=</span><span class="n">cif_dir</span><span class="p">)</span>
         <span class="k">return</span> <span class="n">new_ensemble</span></div>
 </div>
 
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">load</span><span class="p">(</span><span class="n">result_dir</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span> <span class="n">job_name</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="s2">"AF3Ensemble"</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""</span>
+<span class="sd">    Generate an AF3Ensemble from a directory holding `{job_name}.h5` and the</span>
+<span class="sd">    compressed `*_model.cif.zst` files (the output of the compression script).</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">        result_dir: path to directory storing results.</span>
+<span class="sd">        job_name: which job to load. Only needed if the directory holds more</span>
+<span class="sd">            than one .h5 file.</span>
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    AF3Ensemble</span>
+<span class="sd">        loaded AF3Ensemble</span>
+<span class="sd">    """</span>
+    <span class="n">result_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">result_dir</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">result_dir</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
+        <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"Result directory not found: </span><span class="si">{</span><span class="n">result_dir</span><span class="si">}</span><span class="s2"> does not exist or is not a directory"</span>
+        <span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">job_name</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">h5_path</span> <span class="o">=</span> <span class="n">result_dir</span> <span class="o">/</span> <span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">job_name</span><span class="si">}</span><span class="s2">.h5"</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">h5_path</span><span class="o">.</span><span class="n">is_file</span><span class="p">():</span>
+            <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Expected </span><span class="si">{</span><span class="n">h5_path</span><span class="si">}</span><span class="s2"> to exist"</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">h5_paths</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">result_dir</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*.h5"</span><span class="p">))</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="n">h5_paths</span><span class="p">:</span>
+            <span class="k">raise</span> <span class="ne">FileNotFoundError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"No .h5 file found in </span><span class="si">{</span><span class="n">result_dir</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
+        <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">h5_paths</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
+            <span class="n">names</span> <span class="o">=</span> <span class="p">[</span><span class="n">p</span><span class="o">.</span><span class="n">stem</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">h5_paths</span><span class="p">]</span>
+            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+                <span class="sa">f</span><span class="s2">"Multiple .h5 files in </span><span class="si">{</span><span class="n">result_dir</span><span class="si">}</span><span class="s2">, pass job_name: </span><span class="si">{</span><span class="n">names</span><span class="si">}</span><span class="s2">"</span>
+            <span class="p">)</span>
+        <span class="p">(</span><span class="n">h5_path</span><span class="p">,)</span> <span class="o">=</span> <span class="n">h5_paths</span>
+
+    <span class="k">return</span> <span class="n">AF3Ensemble</span><span class="o">.</span><span class="n">from_h5</span><span class="p">(</span><span class="n">h5_path</span><span class="p">,</span> <span class="n">cif_dir</span><span class="o">=</span><span class="n">result_dir</span><span class="p">)</span>
 </pre></div>
 
                 </article>

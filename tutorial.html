@@ -55,7 +55,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.2" />
+  <meta name="docsearch:version" content="2.0.1" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -424,271 +424,209 @@
                   
   <section id="tutorial">
 <h1>Tutorial<a class="headerlink" href="#tutorial" title="Link to this heading">#</a></h1>
-<p>This tutorial covers basic usage of FoldKit, including the <strong>Python API</strong> and
-the <strong>command-line interface (CLI)</strong>.</p>
-<section id="python-api-usage">
-<h2>Python API usage<a class="headerlink" href="#python-api-usage" title="Link to this heading">#</a></h2>
-<section id="single-predicted-structure">
-<h3>Single predicted structure<a class="headerlink" href="#single-predicted-structure" title="Link to this heading">#</a></h3>
-<p>Let’s say you have a directory that contains the results of an AlphaFold3
-prediction for a protein complex. For example, a TCR with four chains
-<code class="docutils literal notranslate"><span class="pre">[&quot;A&quot;,</span> <span class="pre">&quot;B&quot;,</span> <span class="pre">&quot;M&quot;,</span> <span class="pre">&quot;P&quot;]</span></code> (TCRa, TCRb, MHCa, peptide). The AF3 run results are
-stored in a directory (see <code class="docutils literal notranslate"><span class="pre">tutorial_example</span></code> in the repo):
-<code class="docutils literal notranslate"><span class="pre">tutorial_example/single_result</span></code>.</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>$ ls tutorial_example/single_result
-confidences.json  model.cif  summary_confidences.json
+<p>This tutorial covers basic usage of FoldKit, including the <strong>command-line
+interface (CLI)</strong> for exporting AlphaFold3 results and the <strong>Python API</strong> for
+analyzing them.</p>
+<section id="cli-tutorial">
+<h2>CLI tutorial<a class="headerlink" href="#cli-tutorial" title="Link to this heading">#</a></h2>
+<p>The FoldKit CLI has one command, <code class="docutils literal notranslate"><span class="pre">export</span></code>. It infers the AF3 output type
+(local package version or webserver) automatically and exports accordingly.</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>foldkit<span class="w"> </span><span class="nb">export</span><span class="w"> </span>-h
+<span class="go">usage: foldkit export [-h] -i INPUT_DIRECTORY -o OUTPUT_DIRECTORY</span>
+<span class="go">                      [--overwrite] [--verify] [--delete]</span>
+
+<span class="go">Export one AlphaFold3 result directory (all seeds and samples) into</span>
+<span class="go">compressed format: confidences are merged into a single confidences.h5,</span>
+<span class="go">and each model .cif is compressed with zstd.</span>
+
+<span class="go">options:</span>
+<span class="go">  -h, --help            show this help message and exit</span>
+<span class="go">  -i, --input-directory INPUT_DIRECTORY</span>
+<span class="go">                        AF3 result directory (or .zip) containing the</span>
+<span class="go">                        seed/sample subdirectories, or the webserver</span>
+<span class="go">                        output files.</span>
+<span class="go">  -o, --output-directory OUTPUT_DIRECTORY</span>
+<span class="go">                        Directory to write the compressed result to</span>
+<span class="go">                        (created if missing).</span>
+<span class="go">  --overwrite           Overwrite existing output in the output directory.</span>
+<span class="go">  --verify              Verify the compressed output against the original</span>
+<span class="go">                        files.</span>
+<span class="go">  --delete              Delete the original files after a successful</span>
+<span class="go">                        export. Note: the copy of the input data.json may</span>
+<span class="go">                        be deleted permanently.</span>
 </pre></div>
 </div>
-<p>Load the result:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">foldkit</span>
-
-<span class="n">result_obj</span> <span class="o">=</span> <span class="n">foldkit</span><span class="o">.</span><span class="n">AF3Result</span><span class="o">.</span><span class="n">load_af3_result</span><span class="p">(</span><span class="s2">"tutorial_example/single_result"</span><span class="p">)</span>
-</pre></div>
-</div>
-<p>This object has access to all of the confidence metadata, as well as the
-ability to compute specific statistics from it:</p>
-<div class="highlight-pycon notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">chains</span>
-<span class="go">[np.str_('A'), np.str_('B'), np.str_('M'), np.str_('P')]</span>
-
-<span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">get_ptm</span><span class="p">()</span>  <span class="c1"># mean global PTM</span>
-<span class="go">0.81</span>
-
-<span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">get_ptm</span><span class="p">(</span><span class="s2">"A"</span><span class="p">)</span>  <span class="c1"># mean PTM for chain A</span>
-<span class="go">0.82</span>
-
-<span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">get_ipae</span><span class="p">(</span><span class="n">chain1</span><span class="o">=</span><span class="s2">"B"</span><span class="p">,</span> <span class="n">chain2</span><span class="o">=</span><span class="s2">"P"</span><span class="p">)</span>  <span class="c1"># ipae between chain B and chain P</span>
-<span class="go">np.float64(6.245691056910569)</span>
-
-<span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">get_ipsae</span><span class="p">(</span><span class="n">chain1</span><span class="o">=</span><span class="s2">"B"</span><span class="p">,</span> <span class="n">chain2</span><span class="o">=</span><span class="s2">"P"</span><span class="p">)</span>  <span class="c1"># ipsae between chain B and chain P</span>
-<span class="go">np.float64(0.292483968491584)</span>
-</pre></div>
-</div>
-<div class="admonition note">
-<p class="admonition-title">Note</p>
-<p><code class="docutils literal notranslate"><span class="pre">get_ipsae</span></code> follows the definition from <a class="reference external" href="https://github.com/DunbrackLab/IPSAE">IPSAE</a>.</p>
-</div>
-<p>By default, these methods compute the mean over the confidence metrics
-aggregated per chain / chain-pair. You can pass a custom <code class="docutils literal notranslate"><span class="pre">agg</span></code> for a
-different aggregation:</p>
-<div class="highlight-pycon notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">get_ipae</span><span class="p">(</span><span class="n">chain1</span><span class="o">=</span><span class="s2">"B"</span><span class="p">,</span> <span class="n">chain2</span><span class="o">=</span><span class="s2">"P"</span><span class="p">,</span> <span class="n">agg</span><span class="o">=</span><span class="nb">max</span><span class="p">)</span>
-<span class="go">np.float64(29.8)</span>
-</pre></div>
-</div>
-<p>Specify residue token IDs to compute the confidence metrics aggregated over subchains:</p>
-<div class="highlight-pycon notranslate"><div class="highlight"><pre><span></span><span class="go">cdr3b_tokens = result_obj.get_subchain_tokens(chain="B", subchain_seq="CASSLWEKLAKNIQYF")</span>
-<span class="go">peptide_tokens = result_obj.get_subchain_tokens(chain="P")</span>
-
-<span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">get_ipae</span><span class="p">(</span><span class="n">tokens1</span><span class="o">=</span><span class="n">cdr3b_tokens</span><span class="p">,</span> <span class="n">tokens2</span><span class="o">=</span><span class="n">peptide_tokens</span><span class="p">)</span>
-<span class="go">np.float64(2.59375)</span>
-</pre></div>
-</div>
-</section>
-<section id="ensemble-of-predicted-structures">
-<h3>Ensemble of predicted structures<a class="headerlink" href="#ensemble-of-predicted-structures" title="Link to this heading">#</a></h3>
-<p>Let’s say you have a directory containing AlphaFold3 predictions for a
-protein complex across several seeds and samples. Using the same TCR, the
-results are stored as a directory of directories (see <code class="docutils literal notranslate"><span class="pre">tutorial_example</span></code>):
-<code class="docutils literal notranslate"><span class="pre">tutorial_example/ensemble_result</span></code>.</p>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>ensemble_result/
-├── ranking_scores.csv
-│
-├── seed-1_sample-0/
-├── seed-1_sample-1/
-├── ...
-├── seed-5_sample-0/
-├── seed-5_sample-1/
-├── ...
-</pre></div>
-</div>
-<p>Load the ensemble:</p>
-<div class="highlight-pycon notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">ensemble_obj</span> <span class="o">=</span> <span class="n">foldkit</span><span class="o">.</span><span class="n">AF3Ensemble</span><span class="o">.</span><span class="n">load_af3_result</span><span class="p">(</span><span class="s2">"tutorial_example/ensemble_result"</span><span class="p">)</span>
-<span class="go">100%|████████████████████████████████████████| 20/20 [00:03&lt;00:00,  5.05it/s]</span>
-
-<span class="gp">&gt;&gt;&gt; </span><span class="n">ensemble_obj</span><span class="o">.</span><span class="n">size</span>
-<span class="go">20</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">ensemble_obj</span><span class="o">.</span><span class="n">seeds</span>
-<span class="go">[1, 2, 5, 10]</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">ensemble_obj</span><span class="o">.</span><span class="n">samples</span>
-<span class="go">[0, 1, 2, 3, 4]</span>
-</pre></div>
-</div>
-<p>The individual results are stored in <code class="docutils literal notranslate"><span class="pre">ensemble_obj.af3_results</span></code>. Access an
-individual structure by its seed and sample:</p>
-<div class="highlight-pycon notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">ensemble_obj</span><span class="o">.</span><span class="n">get_result_by_seed_and_sample</span><span class="p">(</span><span class="n">seed</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span> <span class="n">sample</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
-<span class="go">&lt;foldkit.af3_result.AF3Result object at 0x7f59d8a344b0&gt;</span>
-</pre></div>
-</div>
-<p>Ranking scores are stored in <code class="docutils literal notranslate"><span class="pre">ensemble_obj.af3_ranking_scores</span></code>. Get the
-top-ranked structure directly:</p>
-<div class="highlight-pycon notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">ensemble_obj</span><span class="o">.</span><span class="n">get_top_ranked_result</span><span class="p">()</span>
-<span class="go">&lt;foldkit.af3_result.AF3Result object at 0x7f215e6497f0&gt;</span>
-</pre></div>
-</div>
-<p>You can also get any confidence metric, either per-structure or aggregated
-over the entire ensemble:</p>
-<div class="highlight-pycon notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">ensemble_obj</span><span class="o">.</span><span class="n">get_all_plddt</span><span class="p">(</span><span class="s2">"M"</span><span class="p">)</span>
-<span class="go">{'seed-1_sample-3': np.float64(78.71985788561527), 'seed-2_sample-4': np.float64(77.89603812824957), ...}</span>
-
-<span class="gp">&gt;&gt;&gt; </span><span class="n">ensemble_obj</span><span class="o">.</span><span class="n">get_ensemble_plddt</span><span class="p">(</span><span class="s2">"M"</span><span class="p">)</span>  <span class="c1"># default: mean over ensemble</span>
-<span class="go">np.float64(78.2713937608319)</span>
-
-<span class="gp">&gt;&gt;&gt; </span><span class="n">ensemble_obj</span><span class="o">.</span><span class="n">get_ensemble_plddt</span><span class="p">(</span><span class="s2">"M"</span><span class="p">,</span> <span class="n">ensemble_agg</span><span class="o">=</span><span class="nb">max</span><span class="p">)</span>  <span class="c1"># max over ensemble</span>
-<span class="go">np.float64(78.91594800693241)</span>
+<p>Examples:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>foldkit<span class="w"> </span><span class="nb">export</span><span class="w"> </span>-i<span class="w"> </span>tutorial_example/ensemble_result<span class="w"> </span>-o<span class="w"> </span>tutorial_example/ensemble_result_h5
+<span class="gp">$ </span>foldkit<span class="w"> </span><span class="nb">export</span><span class="w"> </span>-i<span class="w"> </span>tutorial_example/ensemble_result<span class="w"> </span>-o<span class="w"> </span>tutorial_example/ensemble_result_h5<span class="w"> </span>--verify
+<span class="gp">$ </span>foldkit<span class="w"> </span><span class="nb">export</span><span class="w"> </span>-i<span class="w"> </span>tutorial_example/ensemble_result<span class="w"> </span>-o<span class="w"> </span>tutorial_example/ensemble_result_h5<span class="w"> </span>--verify<span class="w"> </span>--delete
 </pre></div>
 </div>
 <div class="admonition warning">
 <p class="admonition-title">Warning</p>
-<p>Don’t mix up the matrix aggregation (<code class="docutils literal notranslate"><span class="pre">agg</span></code>) with the ensemble
-aggregation (<code class="docutils literal notranslate"><span class="pre">ensemble_agg</span></code>):</p>
-<div class="highlight-pycon notranslate"><div class="highlight"><pre><span></span><span class="go"># max of the plddt matrix, mean over the ensemble</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">ensemble_obj</span><span class="o">.</span><span class="n">get_ensemble_plddt</span><span class="p">(</span><span class="s2">"M"</span><span class="p">,</span> <span class="n">agg</span><span class="o">=</span><span class="nb">max</span><span class="p">,</span> <span class="n">ensemble_agg</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">)</span>
-<span class="go">np.float64(98.647)</span>
+<p><code class="docutils literal notranslate"><span class="pre">--delete</span></code> permanently removes the original files. Use it together with
+<code class="docutils literal notranslate"><span class="pre">--verify</span></code>, and avoid it on the first run over a new dataset.</p>
+</div>
+<section id="batch-export-of-many-results">
+<h3>Batch export of many results<a class="headerlink" href="#batch-export-of-many-results" title="Link to this heading">#</a></h3>
+<p>The CLI exports one result at a time. To export many, run it once per
+directory from a job array (or any other parallelization tool). Here is an
+example Slurm script, saved as <code class="docutils literal notranslate"><span class="pre">export.sh</span></code>:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="ch">#!/bin/bash</span>
+<span class="c1">#SBATCH --job-name=export-parallel</span>
+<span class="c1">#SBATCH --partition=&lt;partition&gt;</span>
+<span class="c1">#SBATCH --ntasks=1</span>
+<span class="c1">#SBATCH --cpus-per-task=1</span>
+<span class="c1">#SBATCH --mem=18G</span>
+<span class="c1">#SBATCH --output=logs/%x_%A_%a.out</span>
 
-<span class="go"># mean of the plddt matrix, max over the ensemble</span>
-<span class="gp">&gt;&gt;&gt; </span><span class="n">ensemble_obj</span><span class="o">.</span><span class="n">get_ensemble_plddt</span><span class="p">(</span><span class="s2">"M"</span><span class="p">,</span> <span class="n">agg</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">,</span> <span class="n">ensemble_agg</span><span class="o">=</span><span class="nb">max</span><span class="p">)</span>
-<span class="go">np.float64(78.91594800693241)</span>
+<span class="nv">top_dir</span><span class="o">=</span>/path/to/results<span class="w">      </span><span class="c1"># directory containing one subdirectory per result</span>
+<span class="nv">out_dir</span><span class="o">=</span>/path/to/output<span class="w">       </span><span class="c1"># where the compressed results will be written</span>
+
+<span class="c1"># Pick the Nth subdirectory for this array task</span>
+<span class="nv">input_directory</span><span class="o">=</span><span class="k">$(</span>ls<span class="w"> </span>-1<span class="w"> </span><span class="s2">"</span><span class="si">${</span><span class="nv">top_dir</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>sed<span class="w"> </span>-n<span class="w"> </span><span class="s2">"</span><span class="si">${</span><span class="nv">SLURM_ARRAY_TASK_ID</span><span class="si">}</span><span class="s2">p"</span><span class="k">)</span>
+
+foldkit<span class="w"> </span><span class="nb">export</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>-i<span class="w"> </span><span class="s2">"</span><span class="si">${</span><span class="nv">top_dir</span><span class="si">}</span><span class="s2">/</span><span class="si">${</span><span class="nv">input_directory</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>-o<span class="w"> </span><span class="s2">"</span><span class="si">${</span><span class="nv">out_dir</span><span class="si">}</span><span class="s2">/</span><span class="si">${</span><span class="nv">input_directory</span><span class="si">}</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--verify<span class="w"> </span>--delete<span class="w"> </span>--overwrite
 </pre></div>
 </div>
+<p>Edit <code class="docutils literal notranslate"><span class="pre">&lt;partition&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">top_dir</span></code> and <code class="docutils literal notranslate"><span class="pre">out_dir</span></code>, then submit one array task
+per result directory:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>mkdir<span class="w"> </span>-p<span class="w"> </span>logs
+<span class="gp">$ </span>sbatch<span class="w"> </span>--array<span class="o">=</span><span class="m">1</span>-<span class="k">$(</span>ls<span class="w"> </span>-1<span class="w"> </span>/path/to/results<span class="w"> </span><span class="p">|</span><span class="w"> </span>wc<span class="w"> </span>-l<span class="k">)</span><span class="w"> </span>export.sh
+</pre></div>
 </div>
+<div class="admonition tip">
+<p class="admonition-title">Tip</p>
+<p>Add <code class="docutils literal notranslate"><span class="pre">%20</span></code> to the array range (e.g. <code class="docutils literal notranslate"><span class="pre">--array=1-100%20</span></code>) to limit how many
+tasks run at once. Set <code class="docutils literal notranslate"><span class="pre">--mem</span></code> from the peak memory of a test export of
+one of your results. Check failed tasks with
+<code class="docutils literal notranslate"><span class="pre">sacct</span> <span class="pre">-j</span> <span class="pre">&lt;jobid&gt;</span> <span class="pre">--format=JobID,State,MaxRSS,Elapsed</span></code>.</p>
+</div>
+<p>The same pattern works on other schedulers (e.g. LSF job arrays, GNU
+<code class="docutils literal notranslate"><span class="pre">parallel</span></code>, or a plain shell loop): call <code class="docutils literal notranslate"><span class="pre">foldkit</span> <span class="pre">export</span></code> once per input
+directory.</p>
 </section>
-<section id="full-list-of-included-metrics">
-<h3>Full list of included metrics<a class="headerlink" href="#full-list-of-included-metrics" title="Link to this heading">#</a></h3>
+</section>
+<section id="python-api-usage">
+<h2>Python API usage<a class="headerlink" href="#python-api-usage" title="Link to this heading">#</a></h2>
+<section id="load-a-compressed-result">
+<h3>Load a compressed result<a class="headerlink" href="#load-a-compressed-result" title="Link to this heading">#</a></h3>
+<p>First, export your results with the CLI as shown above. For example, a TCR
+complex with four chains <code class="docutils literal notranslate"><span class="pre">[&quot;A&quot;,</span> <span class="pre">&quot;B&quot;,</span> <span class="pre">&quot;M&quot;,</span> <span class="pre">&quot;P&quot;]</span></code> (TCR alpha, TCR beta, MHC
+alpha, peptide) is stored in <code class="docutils literal notranslate"><span class="pre">tutorial_example/ensemble_result_h5</span></code> (see
+<code class="docutils literal notranslate"><span class="pre">tutorial_example</span></code> in the repo).</p>
+<p>Load it:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">foldkit</span>
+
+<span class="n">result_obj</span> <span class="o">=</span> <span class="n">foldkit</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="s2">"tutorial_example/ensemble_result_h5"</span><span class="p">)</span>
+</pre></div>
+</div>
+<p>The returned object exposes the confidence metadata and can compute statistics
+for each member of the ensemble (one member per seed/sample pair), or
+aggregated over the whole ensemble. For each metric there are two methods:</p>
 <ul class="simple">
-<li><p>pLDDT</p></li>
-<li><p>pAE and ipAE</p></li>
-<li><p>pTM and ipTM</p></li>
-<li><p>Contact probabilities</p></li>
-<li><p>ipSAE (see <a class="reference external" href="https://github.com/DunbrackLab/IPSAE">IPSAE</a>)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">get_all_&lt;metric&gt;</span></code>: one value per ensemble member</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">get_ensemble_&lt;metric&gt;</span></code>: a single value aggregated across members</p></li>
 </ul>
+<p>Inspecting the ensemble:</p>
+<div class="highlight-pycon notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">chains</span>
+<span class="go">['A', 'B', 'M', 'P']</span>
+
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">members</span>  <span class="c1"># (seed, sample) pairs</span>
+<span class="go">[(1, 0), (1, 1), (1, 2), (1, 3), ...]</span>
+
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">get_top_ranked_member</span><span class="p">()</span>
+<span class="go">(1, 0)</span>
+
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">af3_ranking_scores</span>  <span class="c1"># ranking score of every member</span>
+<span class="go">{'seed-1_sample-0': np.float64(0.8945341059820476),</span>
+<span class="go"> 'seed-1_sample-1': np.float64(0.8887886611031466), ...}</span>
+</pre></div>
+</div>
+<p>Computing metrics:</p>
+<div class="highlight-pycon notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">get_all_ptm</span><span class="p">()</span>  <span class="c1"># global pTM for each member</span>
+<span class="go">{'seed-1_sample-0': np.float32(0.81), 'seed-1_sample-1': np.float32(0.8), ...}</span>
+
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">get_all_plddt</span><span class="p">(</span><span class="s2">"P"</span><span class="p">)</span>  <span class="c1"># mean pLDDT over the peptide chain, per member</span>
+<span class="go">{'seed-1_sample-0': np.float32(95.34653),</span>
+<span class="go"> 'seed-1_sample-1': np.float32(95.32768), ...}</span>
+
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">get_ensemble_plddt</span><span class="p">(</span><span class="s2">"P"</span><span class="p">)</span>  <span class="c1"># mean of the values above</span>
+<span class="go">np.float32(95.310776)</span>
+
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">get_ensemble_plddt</span><span class="p">(</span><span class="s2">"P"</span><span class="p">,</span> <span class="n">ensemble_agg</span><span class="o">=</span><span class="nb">max</span><span class="p">)</span>  <span class="c1"># best member</span>
+<span class="go">np.float32(95.4584)</span>
+
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">get_ensemble_ipae</span><span class="p">(</span><span class="n">chain1</span><span class="o">=</span><span class="s2">"B"</span><span class="p">,</span> <span class="n">chain2</span><span class="o">=</span><span class="s2">"P"</span><span class="p">,</span> <span class="n">agg</span><span class="o">=</span><span class="nb">min</span><span class="p">,</span> <span class="n">ensemble_agg</span><span class="o">=</span><span class="nb">max</span><span class="p">)</span>
+<span class="go">np.float32(1.4)</span>
+
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">get_ensemble_ipsae</span><span class="p">(</span><span class="n">chain1</span><span class="o">=</span><span class="s2">"B"</span><span class="p">,</span> <span class="n">chain2</span><span class="o">=</span><span class="s2">"P"</span><span class="p">,</span> <span class="n">ensemble_agg</span><span class="o">=</span><span class="nb">max</span><span class="p">)</span>
+<span class="go">np.float64(0.3052008280575055)</span>
+</pre></div>
+</div>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p><code class="docutils literal notranslate"><span class="pre">ipsae</span></code> follows the definition from
+<a class="reference external" href="https://github.com/DunbrackLab/IPSAE">IPSAE</a>.</p>
+</div>
 </section>
-<section id="loading-from-exported-compressed-format">
-<h3>Loading from exported, compressed format<a class="headerlink" href="#loading-from-exported-compressed-format" title="Link to this heading">#</a></h3>
-<p>If you previously exported an AF3 run from the CLI (see below), the result
-directory will contain a <code class="docutils literal notranslate"><span class="pre">.npz</span></code> file instead of JSON files, but loads the
-same way:</p>
-<div class="highlight-pycon notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">foldkit</span><span class="o">.</span><span class="n">AF3Result</span><span class="o">.</span><span class="n">load_compressed_result</span><span class="p">(</span><span class="s2">"tutorial_example/single_result_export"</span><span class="p">)</span>
-<span class="go">&lt;foldkit.af3_result.AF3Result object at 0x7fe0bba2a120&gt;</span>
-</pre></div>
-</div>
-<p>Same for an exported ensemble:</p>
-<div class="highlight-pycon notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">foldkit</span><span class="o">.</span><span class="n">AF3Ensemble</span><span class="o">.</span><span class="n">load_compressed_result</span><span class="p">(</span><span class="s2">"tutorial_example/ensemble_result_export"</span><span class="p">)</span>
-<span class="go">100%|████████████████████████████████████████| 20/20 [00:00&lt;00:00, 22.16it/s]</span>
-<span class="go">&lt;foldkit.af3_ensemble.AF3Ensemble object at 0x7f3a374ea120&gt;</span>
-</pre></div>
-</div>
-</section>
-<section id="loading-from-af3-server-format">
-<h3>Loading from AF3 Server format<a class="headerlink" href="#loading-from-af3-server-format" title="Link to this heading">#</a></h3>
-<p>If you exported a result from the AlphaFold Server, e.g. from
-<code class="docutils literal notranslate"><span class="pre">structures/tcr_pmhc_1/</span></code> to <code class="docutils literal notranslate"><span class="pre">structures_compressed/tcr_pmhc_1/</span></code>, load it
-the same way with the <code class="docutils literal notranslate"><span class="pre">from_npz=True</span></code> flag:</p>
-<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="n">result_obj</span> <span class="o">=</span> <span class="n">foldkit</span><span class="o">.</span><span class="n">AF3Result</span><span class="o">.</span><span class="n">load_result</span><span class="p">(</span><span class="s2">"structures/tcr_pmhc_1/"</span><span class="p">,</span> <span class="n">from_npz</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</pre></div>
-</div>
-</section>
-</section>
-<section id="cli-tutorial">
-<h2>CLI tutorial<a class="headerlink" href="#cli-tutorial" title="Link to this heading">#</a></h2>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>$ foldkit -h
-usage: foldkit [-h] [--verbose] {export-single-result,export-ensemble-result,webserver-export,batch-export} ...
-
-Export AlphaFold3 result directories into compressed format. Converts
-confidences into npz format and copies over the rest of the data as-is
-(except _input_data.json, which is redundant).
-
-positional arguments:
-  {export-single-result,export-ensemble-result,webserver-export,batch-export}
-    export-single-result
-                        Export a single AlphaFold3 result directory to compressed format
-    export-ensemble-result
-                        Export multiseed/multisample AlphaFold3 ensemble of results to compressed format
-    webserver-export    Export AlphaFold3 server results to compressed format
-    batch-export        Export multiple AlphaFold3 results to compressed format
-
-options:
-  -h, --help            show this help message and exit
-  --verbose, -v         Print detailed output
-</pre></div>
-</div>
-<p>There are four entry points, depending on the data you’re exporting:</p>
-<ol class="arabic simple">
-<li><p>A single prediction directory (one prediction for a single seed and sample).</p></li>
-<li><p>An ensemble prediction directory (N × K predictions for the same input, across N seeds and K samples).</p></li>
-<li><p>A directory of AF3 server results — one seed, multiple samples, in a slightly different layout than the local AF3 installation output.</p></li>
-<li><p>A directory of ensemble directories (many “ensemble directories” as in #2).</p></li>
-</ol>
-<p>After a successful export, it’s safe to delete the source directory.</p>
-<section id="export-a-single-result">
-<h3>Export a single result<a class="headerlink" href="#export-a-single-result" title="Link to this heading">#</a></h3>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>$ foldkit export-single-result -h
-usage: foldkit export-single-result [-h] input_directory output_directory
-
-positional arguments:
-  input_directory   Path to AlphaFold3 result directory
-  output_directory  Output directory path
-
-options:
-  -h, --help        show this help message and exit
-</pre></div>
-</div>
-<p>Example:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>foldkit<span class="w"> </span>-v<span class="w"> </span>export-single-result<span class="w"> </span>tutorial_example/single_result<span class="w"> </span>tutorial_example/single_result_export
-<span class="go">✅ Exported Data to : tutorial_example/single_result_export</span>
+<section id="choosing-aggregations">
+<h3>Choosing aggregations<a class="headerlink" href="#choosing-aggregations" title="Link to this heading">#</a></h3>
+<p>Two different aggregation functions control how values are collapsed:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">agg</span></code>: how to aggregate the values <em>within</em> one member (for example, the
+entries of a chain-pair PAE submatrix).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">ensemble_agg</span></code>: how to aggregate <em>across</em> ensemble members (seeds and
+samples).</p></li>
+</ul>
+<p>Both default to the mean. For example, this takes the maximum PAE entry within
+each member’s B-P submatrix, then averages over the ensemble:</p>
+<div class="highlight-pycon notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">get_ensemble_ipae</span><span class="p">(</span><span class="n">chain1</span><span class="o">=</span><span class="s2">"B"</span><span class="p">,</span> <span class="n">chain2</span><span class="o">=</span><span class="s2">"P"</span><span class="p">,</span> <span class="n">agg</span><span class="o">=</span><span class="nb">max</span><span class="p">)</span>
 </pre></div>
 </div>
 </section>
-<section id="export-an-ensemble-of-results">
-<h3>Export an ensemble of results<a class="headerlink" href="#export-an-ensemble-of-results" title="Link to this heading">#</a></h3>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>$ foldkit export-ensemble-result -h
-usage: foldkit export-ensemble-result [-h] input_directory output_directory
-
-positional arguments:
-  input_directory   Path to parent directory containing subdirectories with AF3 results
-  output_directory  Parent output directory path
-
-options:
-  -h, --help        show this help message and exit
-</pre></div>
+<section id="available-metrics">
+<h3>Available metrics<a class="headerlink" href="#available-metrics" title="Link to this heading">#</a></h3>
+<p>Each metric below is available as <code class="docutils literal notranslate"><span class="pre">get_all_&lt;metric&gt;</span></code> and
+<code class="docutils literal notranslate"><span class="pre">get_ensemble_&lt;metric&gt;</span></code>.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 25.0%" />
+<col style="width: 75.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Metric</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">plddt</span></code></p></td>
+<td><p>Per-atom pLDDT, optionally restricted to a chain or atoms</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">pae</span></code></p></td>
+<td><p>Predicted aligned error, optionally restricted to a chain or tokens</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ipae</span></code></p></td>
+<td><p>Interface PAE between two chains (or two token lists)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ptm</span></code></p></td>
+<td><p>Global or per-chain pTM</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">iptm</span></code></p></td>
+<td><p>Global or per-chain-pair ipTM</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">contact_probs</span></code></p></td>
+<td><p>Contact probabilities between two chains (or two token lists)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ipsae</span></code></p></td>
+<td><p>ipSAE (see <a class="reference external" href="https://github.com/DunbrackLab/IPSAE">IPSAE</a>)</p></td>
+</tr>
+</tbody>
+</table>
 </div>
-<p>Example:</p>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>foldkit<span class="w"> </span>-v<span class="w"> </span>export-ensemble-result<span class="w"> </span>tutorial_example/ensemble_result<span class="w"> </span>tutorial_example/ensemble_result_export
-<span class="go">✅ Exported Data to : tutorial_example/ensemble_result_export/seed-1_sample-3</span>
-<span class="go">✅ Exported Data to : tutorial_example/ensemble_result_export/seed-2_sample-4</span>
-<span class="go">✅ Exported Data to : tutorial_example/ensemble_result_export/seed-2_sample-1</span>
-<span class="go">...</span>
-</pre></div>
-</div>
-</section>
-<section id="export-a-webserver-result">
-<h3>Export a webserver result<a class="headerlink" href="#export-a-webserver-result" title="Link to this heading">#</a></h3>
-<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>foldkit<span class="w"> </span>-v<span class="w"> </span>webserver-export<span class="w"> </span>tutorial_example/server<span class="w"> </span>tutorial_example/server_export
-<span class="go">✅ Exported Data to : tutorial_example/server_export</span>
-</pre></div>
-</div>
-</section>
-<section id="batch-export-many-results">
-<h3>Batch export many results<a class="headerlink" href="#batch-export-many-results" title="Link to this heading">#</a></h3>
-<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>$ foldkit batch-export -h
-usage: foldkit batch-export [-h] input_directory output_directory
-
-positional arguments:
-  input_directory   Path to parent directory containing subdirectories with subdirectories of AF3 results
-  output_directory  Parent output directory path
-
-options:
-  -h, --help        show this help message and exit
---multithreading, --no-multithreading
-                    Use multithreading
---max-workers MAX_WORKERS
-                    Number of workers for multithreading
-</pre></div>
-</div>
-<p>It is recommended to use multithreading with as many workers as you can to speed up the batch export!</p>
-</section>
-<section id="cleanup">
-<h3>Cleanup<a class="headerlink" href="#cleanup" title="Link to this heading">#</a></h3>
-<p>After running any of the above exports successfully, you can safely delete
-the source directory or directories.</p>
 </section>
 </section>
 </section>
@@ -716,20 +654,14 @@ the source directory or directories.</p>
   </div>
   <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
     <ul class="pst-show_toc_level nav section-nav flex-column">
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#python-api-usage">Python API usage</a><ul class="nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#single-predicted-structure">Single predicted structure</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#ensemble-of-predicted-structures">Ensemble of predicted structures</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#full-list-of-included-metrics">Full list of included metrics</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#loading-from-exported-compressed-format">Loading from exported, compressed format</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#loading-from-af3-server-format">Loading from AF3 Server format</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#cli-tutorial">CLI tutorial</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#batch-export-of-many-results">Batch export of many results</a></li>
 </ul>
 </li>
-<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#cli-tutorial">CLI tutorial</a><ul class="nav section-nav flex-column">
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#export-a-single-result">Export a single result</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#export-an-ensemble-of-results">Export an ensemble of results</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#export-a-webserver-result">Export a webserver result</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#batch-export-many-results">Batch export many results</a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#cleanup">Cleanup</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#python-api-usage">Python API usage</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#load-a-compressed-result">Load a compressed result</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#choosing-aggregations">Choosing aggregations</a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#available-metrics">Available metrics</a></li>
 </ul>
 </li>
 </ul>

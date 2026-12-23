@@ -50,12 +50,12 @@
     <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
     <link rel="index" title="Index" href="../genindex.html" />
     <link rel="search" title="Search" href="../search.html" />
-    <link rel="next" title="foldkit.cli.export_single_result" href="foldkit.cli.export_single_result.html" />
-    <link rel="prev" title="foldkit.af3_result.AF3Result" href="foldkit.af3_result.AF3Result.html" />
+    <link rel="next" title="foldkit.cli.main" href="foldkit.cli.main.html" />
+    <link rel="prev" title="API Reference" href="../api.html" />
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.2" />
+  <meta name="docsearch:version" content="2.0.1" />
   
     
     <script src="../_static/searchtools.js"></script>
@@ -367,14 +367,10 @@
      aria-label="Section Navigation">
   <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
   <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="foldkit.af3_result.AF3Result.html">foldkit.af3_result.AF3Result</a></li>
 <li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">foldkit.af3_ensemble.AF3Ensemble</a></li>
 </ul>
 <ul class="nav bd-sidenav">
-<li class="toctree-l1"><a class="reference internal" href="foldkit.cli.export_single_result.html">foldkit.cli.export_single_result</a></li>
-<li class="toctree-l1"><a class="reference internal" href="foldkit.cli.export_ensemble_result.html">foldkit.cli.export_ensemble_result</a></li>
-<li class="toctree-l1"><a class="reference internal" href="foldkit.cli.export_webserver_result.html">foldkit.cli.export_webserver_result</a></li>
-<li class="toctree-l1"><a class="reference internal" href="foldkit.cli.batch_export.html">foldkit.cli.batch_export</a></li>
+<li class="toctree-l1"><a class="reference internal" href="foldkit.cli.main.html">foldkit.cli.main</a></li>
 </ul>
 </div>
 </nav></div>
@@ -452,26 +448,32 @@
 <tr class="row-odd"><td><p><a class="reference internal" href="#foldkit.af3_ensemble.AF3Ensemble.__init__" title="foldkit.af3_ensemble.AF3Ensemble.__init__"><code class="xref py py-obj docutils literal notranslate"><span class="pre">__init__</span></code></a>()</p></td>
 <td><p></p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#foldkit.af3_ensemble.AF3Ensemble.get_all_contact_probs" title="foldkit.af3_ensemble.AF3Ensemble.get_all_contact_probs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_all_contact_probs</span></code></a>([chain1, chain2, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#foldkit.af3_ensemble.AF3Ensemble.from_h5" title="foldkit.af3_ensemble.AF3Ensemble.from_h5"><code class="xref py py-obj docutils literal notranslate"><span class="pre">from_h5</span></code></a>(h5_path[, cif_dir])</p></td>
+<td><p>Build an AF3Ensemble from a {job_name}.h5 file.</p></td>
+</tr>
+<tr class="row-odd"><td><p><a class="reference internal" href="#foldkit.af3_ensemble.AF3Ensemble.get_all_contact_probs" title="foldkit.af3_ensemble.AF3Ensemble.get_all_contact_probs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_all_contact_probs</span></code></a>([chain1, chain2, ...])</p></td>
 <td><p>Return the contact probs score for each structure in the ensemble.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#foldkit.af3_ensemble.AF3Ensemble.get_all_ipae" title="foldkit.af3_ensemble.AF3Ensemble.get_all_ipae"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_all_ipae</span></code></a>([chain1, chain2, tokens1, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#foldkit.af3_ensemble.AF3Ensemble.get_all_ipae" title="foldkit.af3_ensemble.AF3Ensemble.get_all_ipae"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_all_ipae</span></code></a>([chain1, chain2, tokens1, ...])</p></td>
 <td><p>Return the interface pae (predicted alignment error) score.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#foldkit.af3_ensemble.AF3Ensemble.get_all_ipsae" title="foldkit.af3_ensemble.AF3Ensemble.get_all_ipsae"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_all_ipsae</span></code></a>(chain1, chain2[, pae_cutoff, d0])</p></td>
-<td><p>Return the ipase score for all members of the ensemble.</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#foldkit.af3_ensemble.AF3Ensemble.get_all_ipsae" title="foldkit.af3_ensemble.AF3Ensemble.get_all_ipsae"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_all_ipsae</span></code></a>(chain1, chain2[, pae_cutoff, d0])</p></td>
+<td><p>Return the ipsae score for all members of the ensemble.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#foldkit.af3_ensemble.AF3Ensemble.get_all_iptm" title="foldkit.af3_ensemble.AF3Ensemble.get_all_iptm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_all_iptm</span></code></a>([chain1, chain2])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#foldkit.af3_ensemble.AF3Ensemble.get_all_iptm" title="foldkit.af3_ensemble.AF3Ensemble.get_all_iptm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_all_iptm</span></code></a>([chain1, chain2])</p></td>
 <td><p>Return the interchain ptm (iptm) score for all members of the ensemble.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#foldkit.af3_ensemble.AF3Ensemble.get_all_pae" title="foldkit.af3_ensemble.AF3Ensemble.get_all_pae"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_all_pae</span></code></a>([chain, tokens, agg])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#foldkit.af3_ensemble.AF3Ensemble.get_all_pae" title="foldkit.af3_ensemble.AF3Ensemble.get_all_pae"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_all_pae</span></code></a>([chain, tokens, subsequence, agg])</p></td>
 <td><p>Return the pae (predicted alignment error) score.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#foldkit.af3_ensemble.AF3Ensemble.get_all_plddt" title="foldkit.af3_ensemble.AF3Ensemble.get_all_plddt"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_all_plddt</span></code></a>([chain, atoms, agg])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#foldkit.af3_ensemble.AF3Ensemble.get_all_plddt" title="foldkit.af3_ensemble.AF3Ensemble.get_all_plddt"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_all_plddt</span></code></a>([chain, atoms, subsequence, agg])</p></td>
 <td><p>Return the plddt score for all structures in the ensemble.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#foldkit.af3_ensemble.AF3Ensemble.get_all_ptm" title="foldkit.af3_ensemble.AF3Ensemble.get_all_ptm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_all_ptm</span></code></a>([chain])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#foldkit.af3_ensemble.AF3Ensemble.get_all_ptm" title="foldkit.af3_ensemble.AF3Ensemble.get_all_ptm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_all_ptm</span></code></a>([chain])</p></td>
 <td><p>Return the ptm score.</p></td>
+</tr>
+<tr class="row-even"><td><p><a class="reference internal" href="#foldkit.af3_ensemble.AF3Ensemble.get_chain_seq" title="foldkit.af3_ensemble.AF3Ensemble.get_chain_seq"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_chain_seq</span></code></a>(chain)</p></td>
+<td><p>Return protein, DNA, or RNA sequence in one-letter code of specified chain.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#foldkit.af3_ensemble.AF3Ensemble.get_ensemble_contact_probs" title="foldkit.af3_ensemble.AF3Ensemble.get_ensemble_contact_probs"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_ensemble_contact_probs</span></code></a>([chain1, chain2, ...])</p></td>
 <td><p>Return the contact probs score aggregated over the ensemble.</p></td>
@@ -485,36 +487,56 @@
 <tr class="row-even"><td><p><a class="reference internal" href="#foldkit.af3_ensemble.AF3Ensemble.get_ensemble_iptm" title="foldkit.af3_ensemble.AF3Ensemble.get_ensemble_iptm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_ensemble_iptm</span></code></a>([chain1, chain2, ensemble_agg])</p></td>
 <td><p>Return the ensemble aggregated interchain ptm (iptm) score.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#foldkit.af3_ensemble.AF3Ensemble.get_ensemble_pae" title="foldkit.af3_ensemble.AF3Ensemble.get_ensemble_pae"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_ensemble_pae</span></code></a>([chain, tokens, agg, ...])</p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#foldkit.af3_ensemble.AF3Ensemble.get_ensemble_pae" title="foldkit.af3_ensemble.AF3Ensemble.get_ensemble_pae"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_ensemble_pae</span></code></a>([chain, tokens, ...])</p></td>
 <td><p>Return the ensemble-aggregated pae (predicted alignment error) score.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#foldkit.af3_ensemble.AF3Ensemble.get_ensemble_plddt" title="foldkit.af3_ensemble.AF3Ensemble.get_ensemble_plddt"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_ensemble_plddt</span></code></a>([chain, atoms, agg, ...])</p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#foldkit.af3_ensemble.AF3Ensemble.get_ensemble_plddt" title="foldkit.af3_ensemble.AF3Ensemble.get_ensemble_plddt"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_ensemble_plddt</span></code></a>([chain, atoms, ...])</p></td>
 <td><p>Return the ensemble-aggregated plddt score.</p></td>
 </tr>
 <tr class="row-odd"><td><p><a class="reference internal" href="#foldkit.af3_ensemble.AF3Ensemble.get_ensemble_ptm" title="foldkit.af3_ensemble.AF3Ensemble.get_ensemble_ptm"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_ensemble_ptm</span></code></a>([chain, ensemble_agg])</p></td>
 <td><p>Return the ensemble aggregated ptm score.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#foldkit.af3_ensemble.AF3Ensemble.get_result_by_seed_and_sample" title="foldkit.af3_ensemble.AF3Ensemble.get_result_by_seed_and_sample"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_result_by_seed_and_sample</span></code></a>(seed, sample)</p></td>
-<td><p></p></td>
+<tr class="row-even"><td><p><a class="reference internal" href="#foldkit.af3_ensemble.AF3Ensemble.get_subchain_tokens" title="foldkit.af3_ensemble.AF3Ensemble.get_subchain_tokens"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_subchain_tokens</span></code></a>(chain, subchain_seq[, ...])</p></td>
+<td><p>Return protein, DNA, or RNA sequence tokens.</p></td>
 </tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#foldkit.af3_ensemble.AF3Ensemble.get_top_ranked_result" title="foldkit.af3_ensemble.AF3Ensemble.get_top_ranked_result"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_top_ranked_result</span></code></a>()</p></td>
-<td><p></p></td>
+<tr class="row-odd"><td><p><a class="reference internal" href="#foldkit.af3_ensemble.AF3Ensemble.get_top_ranked_member" title="foldkit.af3_ensemble.AF3Ensemble.get_top_ranked_member"><code class="xref py py-obj docutils literal notranslate"><span class="pre">get_top_ranked_member</span></code></a>()</p></td>
+<td><p>(seed, sample) of the member with the highest ranking_score.</p></td>
 </tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#foldkit.af3_ensemble.AF3Ensemble.load_af3_result" title="foldkit.af3_ensemble.AF3Ensemble.load_af3_result"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_af3_result</span></code></a>(result_dir[, id])</p></td>
-<td><p>Generate an AF3Ensemble for each of the samples from a run on the AF3 webserver.</p></td>
-</tr>
-<tr class="row-odd"><td><p><a class="reference internal" href="#foldkit.af3_ensemble.AF3Ensemble.load_compressed_result" title="foldkit.af3_ensemble.AF3Ensemble.load_compressed_result"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_compressed_result</span></code></a>(result_dir[, id])</p></td>
-<td><p>Generate an AF3Ensemble for each of the samples stored via export.</p></td>
-</tr>
-<tr class="row-even"><td><p><a class="reference internal" href="#foldkit.af3_ensemble.AF3Ensemble.load_webserver_result" title="foldkit.af3_ensemble.AF3Ensemble.load_webserver_result"><code class="xref py py-obj docutils literal notranslate"><span class="pre">load_webserver_result</span></code></a>(result_dir[, seed, ...])</p></td>
-<td><p>Generate an AF3Ensemble for each of the samples from a run on the AF3 webserver.</p></td>
+</tbody>
+</table>
+</div>
+<p class="rubric">Attributes</p>
+<div class="pst-scrollable-table-container"><table class="autosummary longtable table">
+<tbody>
+<tr class="row-odd"><td><p><a class="reference internal" href="#foldkit.af3_ensemble.AF3Ensemble.members" title="foldkit.af3_ensemble.AF3Ensemble.members"><code class="xref py py-obj docutils literal notranslate"><span class="pre">members</span></code></a></p></td>
+<td><p>All (seed, sample) pairs in the ensemble, seed-major.</p></td>
 </tr>
 </tbody>
 </table>
 </div>
 <dl class="py method">
+<dt class="sig sig-object py" id="foldkit.af3_ensemble.AF3Ensemble.from_h5">
+<span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">from_h5</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">h5_path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cif_dir</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/foldkit/af3_ensemble.html#AF3Ensemble.from_h5"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#foldkit.af3_ensemble.AF3Ensemble.from_h5" title="Link to this definition">#</a></dt>
+<dd><p>Build an AF3Ensemble from a {job_name}.h5 file. Every (seed, sample)
+stored in the file becomes a member of the ensemble.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>h5_path</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> | </em><em>Path</em>) – Path to the .h5 produced by the compression script.</p></li>
+<li><p><strong>cif_dir</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> | </em><em>Path</em><em>, </em><em>optional</em>) – Directory holding the “{job_name}_seed-{seed}_sample-{sample}_model.cif.zst”
+files. Defaults to the h5’s directory. Structures are loaded lazily,
+so a missing .cif only raises when ipSAE needs it.</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#foldkit.af3_ensemble.AF3Ensemble" title="foldkit.af3_ensemble.AF3Ensemble"><code class="xref py py-class docutils literal notranslate"><span class="pre">AF3Ensemble</span></code></a></span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="foldkit.af3_ensemble.AF3Ensemble.get_all_contact_probs">
-<span class="sig-name descname"><span class="pre">get_all_contact_probs</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">chain1</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">chain2</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tokens1</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tokens2</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">agg</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">mean&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/foldkit/af3_ensemble.html#AF3Ensemble.get_all_contact_probs"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#foldkit.af3_ensemble.AF3Ensemble.get_all_contact_probs" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">get_all_contact_probs</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">chain1</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">chain2</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tokens1</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tokens2</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">subsequence1</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">subsequence2</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">agg</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">mean&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/foldkit/af3_ensemble.html#AF3Ensemble.get_all_contact_probs"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#foldkit.af3_ensemble.AF3Ensemble.get_all_contact_probs" title="Link to this definition">#</a></dt>
 <dd><p>Return the contact probs score for each structure in the ensemble.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -527,6 +549,12 @@ Only optional if <cite>tokens1</cite> and <cite>tokens2</cite> are provided</p><
 Only optional if <cite>chain1</cite> and <cite>chain2</cite> are provided</p></li>
 <li><p><strong>tokens2</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><em>list</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>]</em><em>, </em><em>optional</em>) – If provided, computes the contact probs for this specific pair of token lists.
 Only optional if <cite>chain1</cite> and <cite>chain2</cite> are provided</p></li>
+<li><p><strong>subsequence1</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – If provided, restricts the corresponding side to this subsequence of
+<cite>chain1</cite> / <cite>chain2</cite>. Each must occur exactly once in its chain. A side
+without a subsequence uses its whole chain. Requires <cite>chain1</cite> and <cite>chain2</cite>.</p></li>
+<li><p><strong>subsequence2</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – If provided, restricts the corresponding side to this subsequence of
+<cite>chain1</cite> / <cite>chain2</cite>. Each must occur exactly once in its chain. A side
+without a subsequence uses its whole chain. Requires <cite>chain1</cite> and <cite>chain2</cite>.</p></li>
 <li><p><strong>agg</strong> (<em>callable</em><em>, </em><em>default=np.mean</em>) – Aggregation function to apply to the selected values.</p></li>
 </ul>
 </dd>
@@ -544,7 +572,7 @@ Only optional if <cite>chain1</cite> and <cite>chain2</cite> are provided</p></l
 
 <dl class="py method">
 <dt class="sig sig-object py" id="foldkit.af3_ensemble.AF3Ensemble.get_all_ipae">
-<span class="sig-name descname"><span class="pre">get_all_ipae</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">chain1</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">chain2</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tokens1</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tokens2</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">agg</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">mean&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/foldkit/af3_ensemble.html#AF3Ensemble.get_all_ipae"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#foldkit.af3_ensemble.AF3Ensemble.get_all_ipae" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">get_all_ipae</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">chain1</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">chain2</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tokens1</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tokens2</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">subsequence1</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">subsequence2</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">agg</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">mean&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/foldkit/af3_ensemble.html#AF3Ensemble.get_all_ipae"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#foldkit.af3_ensemble.AF3Ensemble.get_all_ipae" title="Link to this definition">#</a></dt>
 <dd><p>Return the interface pae (predicted alignment error) score.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -557,6 +585,12 @@ Only optional if <cite>tokens1</cite> and <cite>tokens2</cite> are provided</p><
 Only optional if <cite>chain1</cite> and <cite>chain2</cite> are provided</p></li>
 <li><p><strong>tokens2</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><em>list</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>]</em><em>, </em><em>optional</em>) – If provided, computes the ipae for this specific pair of token lists.
 Only optional if <cite>chain1</cite> and <cite>chain2</cite> are provided</p></li>
+<li><p><strong>subsequence1</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – If provided, restricts the corresponding side to this subsequence of
+<cite>chain1</cite> / <cite>chain2</cite>. Each must occur exactly once in its chain. A side
+without a subsequence uses its whole chain. Requires <cite>chain1</cite> and <cite>chain2</cite>.</p></li>
+<li><p><strong>subsequence2</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – If provided, restricts the corresponding side to this subsequence of
+<cite>chain1</cite> / <cite>chain2</cite>. Each must occur exactly once in its chain. A side
+without a subsequence uses its whole chain. Requires <cite>chain1</cite> and <cite>chain2</cite>.</p></li>
 <li><p><strong>agg</strong> (<em>callable</em><em>, </em><em>default=np.mean</em>) – Aggregation function to apply to the selected values.</p></li>
 </ul>
 </dd>
@@ -575,12 +609,14 @@ Only optional if <cite>chain1</cite> and <cite>chain2</cite> are provided</p></l
 <dl class="py method">
 <dt class="sig sig-object py" id="foldkit.af3_ensemble.AF3Ensemble.get_all_ipsae">
 <span class="sig-name descname"><span class="pre">get_all_ipsae</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">chain1</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">chain2</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">pae_cutoff</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">10</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">d0</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'d0res'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/foldkit/af3_ensemble.html#AF3Ensemble.get_all_ipsae"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#foldkit.af3_ensemble.AF3Ensemble.get_all_ipsae" title="Link to this definition">#</a></dt>
-<dd><p>Return the ipase score for all members of the ensemble.</p>
+<dd><p>Return the ipsae score for all members of the ensemble.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>chain1</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Computes the ipsae for this specific pair of chains.</p></li>
-<li><p><strong>chain2</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Computes the ipsae for this specific pair of chains.</p></li>
+<li><p><strong>chain1</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Computes the ipsae for this specific pair of chains.
+Note that the score is asymmetric so the order of chains matters.</p></li>
+<li><p><strong>chain2</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Computes the ipsae for this specific pair of chains.
+Note that the score is asymmetric so the order of chains matters.</p></li>
 <li><p><strong>pae_cutoff</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><em>float</em></a><em>, </em><em>default=10</em>) – PAE cutoff (in Angstroms) passed through to the ipSAE calculation.</p></li>
 <li><p><strong>d0</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>default=d0res</em>) – d0 used for calculation. Options are:
 d0res: d0 determined by number of residues in 2nd chain with PAE&lt;cutoff
@@ -592,7 +628,7 @@ d0dom: d0 = total number of residues in both chains with any interchain PAE&lt;c
 <dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a>]</span></p>
 </dd>
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p><em>dict[str, float]</em> – ipsae scores for each AF3 Result.</p>
+<dd class="field-odd"><p><em>dict[str, float]</em> – ipsae scores for each member of the ensemble.</p>
 </dd>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
 <dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If <cite>chain1</cite> or <cite>chain2</cite> is invalid based on the data</p>
@@ -617,7 +653,7 @@ Otherwise, returns the global iptm score for all pairs of chains</p></li>
 <dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a>]</span></p>
 </dd>
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p><em>dict[str, float]</em> – iptm scores for each AF3 Result.</p>
+<dd class="field-odd"><p><em>dict[str, float]</em> – iptm scores for each member of the ensemble.</p>
 </dd>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
 <dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If <cite>chain1</cite> or <cite>chain2</cite> is invalid based on the data</p>
@@ -627,7 +663,7 @@ Otherwise, returns the global iptm score for all pairs of chains</p></li>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="foldkit.af3_ensemble.AF3Ensemble.get_all_pae">
-<span class="sig-name descname"><span class="pre">get_all_pae</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">chain</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tokens</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">agg</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">mean&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/foldkit/af3_ensemble.html#AF3Ensemble.get_all_pae"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#foldkit.af3_ensemble.AF3Ensemble.get_all_pae" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">get_all_pae</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">chain</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tokens</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">subsequence</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">agg</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">mean&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/foldkit/af3_ensemble.html#AF3Ensemble.get_all_pae"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#foldkit.af3_ensemble.AF3Ensemble.get_all_pae" title="Link to this definition">#</a></dt>
 <dd><p>Return the pae (predicted alignment error) score.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -637,6 +673,9 @@ If None, returns the score across all tokens (residues) in the structure.</p></l
 <li><p><strong>tokens</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><em>list</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>]</em><em>, </em><em>optional</em>) – If provided, computes the pae for specific tokens.
 If None, returns the score across all tokens (residues) in the structure.
 Cannot be used in combination with “chain”</p></li>
+<li><p><strong>subsequence</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – If provided, computes the pae for this subsequence of <cite>chain</cite>.
+Requires <cite>chain</cite>; the subsequence must occur exactly once in it.
+Cannot be used in combination with <cite>tokens</cite>.</p></li>
 <li><p><strong>agg</strong> (<em>callable</em><em>, </em><em>default=np.mean</em>) – Aggregation function to apply to the selected values.</p></li>
 </ul>
 </dd>
@@ -654,7 +693,7 @@ Cannot be used in combination with “chain”</p></li>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="foldkit.af3_ensemble.AF3Ensemble.get_all_plddt">
-<span class="sig-name descname"><span class="pre">get_all_plddt</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">chain</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">atoms</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">agg</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">mean&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/foldkit/af3_ensemble.html#AF3Ensemble.get_all_plddt"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#foldkit.af3_ensemble.AF3Ensemble.get_all_plddt" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">get_all_plddt</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">chain</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">atoms</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">subsequence</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">agg</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">mean&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/foldkit/af3_ensemble.html#AF3Ensemble.get_all_plddt"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#foldkit.af3_ensemble.AF3Ensemble.get_all_plddt" title="Link to this definition">#</a></dt>
 <dd><p>Return the plddt score for all structures in the ensemble.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -664,6 +703,9 @@ If None, returns the score across all atoms in the structure.</p></li>
 <li><p><strong>atoms</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><em>list</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>]</em><em>, </em><em>optional</em>) – If provided, computes the plddt for specific atoms.
 If None, returns the score across all atoms in the structure.
 Cannot be used in combination with “chain”</p></li>
+<li><p><strong>subsequence</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – If provided, computes the plddt for this subsequence of <cite>chain</cite>.
+Requires <cite>chain</cite>; the subsequence must occur exactly once in it.
+Cannot be used in combination with <cite>atoms</cite>.</p></li>
 <li><p><strong>agg</strong> (<em>callable</em><em>, </em><em>default=np.mean</em>) – Aggregation function to apply to the selected values.</p></li>
 </ul>
 </dd>
@@ -692,7 +734,7 @@ If None, returns the global score across all chains in the structure.</p>
 <dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#dict" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">dict</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#float" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">float</span></code></a>]</span></p>
 </dd>
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p><em>dict[str, float]</em> – ptm scores for each AF3 Result.</p>
+<dd class="field-odd"><p><em>dict[str, float]</em> – ptm scores for each member of the ensemble.</p>
 </dd>
 <dt class="field-even">Raises<span class="colon">:</span></dt>
 <dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If <cite>chain</cite> is invalid based on the data</p>
@@ -701,8 +743,29 @@ If None, returns the global score across all chains in the structure.</p>
 </dd></dl>
 
 <dl class="py method">
+<dt class="sig sig-object py" id="foldkit.af3_ensemble.AF3Ensemble.get_chain_seq">
+<span class="sig-name descname"><span class="pre">get_chain_seq</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">chain</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/foldkit/af3_ensemble.html#AF3Ensemble.get_chain_seq"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#foldkit.af3_ensemble.AF3Ensemble.get_chain_seq" title="Link to this definition">#</a></dt>
+<dd><p>Return protein, DNA, or RNA sequence in one-letter code of specified chain.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>chain</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – ID for protein, DNA, or RNA chain</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span></p>
+</dd>
+<dt class="field-odd">Returns<span class="colon">:</span></dt>
+<dd class="field-odd"><p><em>str</em> – amino acid or nucleotide sequence</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If <cite>chain</cite> is not protein, DNA, or RNA, or contains residues
+    without a one-letter code (e.g. modified residues)</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
 <dt class="sig sig-object py" id="foldkit.af3_ensemble.AF3Ensemble.get_ensemble_contact_probs">
-<span class="sig-name descname"><span class="pre">get_ensemble_contact_probs</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">chain1</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">chain2</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tokens1</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tokens2</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">agg</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">mean&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ensemble_agg</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">mean&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/foldkit/af3_ensemble.html#AF3Ensemble.get_ensemble_contact_probs"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#foldkit.af3_ensemble.AF3Ensemble.get_ensemble_contact_probs" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">get_ensemble_contact_probs</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">chain1</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">chain2</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tokens1</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tokens2</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">subsequence1</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">subsequence2</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">agg</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">mean&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ensemble_agg</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">mean&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/foldkit/af3_ensemble.html#AF3Ensemble.get_ensemble_contact_probs"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#foldkit.af3_ensemble.AF3Ensemble.get_ensemble_contact_probs" title="Link to this definition">#</a></dt>
 <dd><p>Return the contact probs score aggregated over the ensemble.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -715,6 +778,12 @@ Only optional if <cite>tokens1</cite> and <cite>tokens2</cite> are provided</p><
 Only optional if <cite>chain1</cite> and <cite>chain2</cite> are provided</p></li>
 <li><p><strong>tokens2</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><em>list</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>]</em><em>, </em><em>optional</em>) – If provided, computes the contact probs for this specific pair of token lists.
 Only optional if <cite>chain1</cite> and <cite>chain2</cite> are provided</p></li>
+<li><p><strong>subsequence1</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – If provided, restricts the corresponding side to this subsequence of
+<cite>chain1</cite> / <cite>chain2</cite>. Each must occur exactly once in its chain. A side
+without a subsequence uses its whole chain. Requires <cite>chain1</cite> and <cite>chain2</cite>.</p></li>
+<li><p><strong>subsequence2</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – If provided, restricts the corresponding side to this subsequence of
+<cite>chain1</cite> / <cite>chain2</cite>. Each must occur exactly once in its chain. A side
+without a subsequence uses its whole chain. Requires <cite>chain1</cite> and <cite>chain2</cite>.</p></li>
 <li><p><strong>agg</strong> (<em>callable</em><em>, </em><em>default=np.mean</em>) – Aggregation function to apply to the selected values.</p></li>
 <li><p><strong>ensemble_agg</strong> (<em>callable</em><em>, </em><em>default=np.mean</em>) – Aggregation function to apply to the ensemble of values.</p></li>
 </ul>
@@ -733,7 +802,7 @@ Only optional if <cite>chain1</cite> and <cite>chain2</cite> are provided</p></l
 
 <dl class="py method">
 <dt class="sig sig-object py" id="foldkit.af3_ensemble.AF3Ensemble.get_ensemble_ipae">
-<span class="sig-name descname"><span class="pre">get_ensemble_ipae</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">chain1</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">chain2</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tokens1</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tokens2</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">agg</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">mean&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ensemble_agg</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">mean&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/foldkit/af3_ensemble.html#AF3Ensemble.get_ensemble_ipae"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#foldkit.af3_ensemble.AF3Ensemble.get_ensemble_ipae" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">get_ensemble_ipae</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">chain1</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">chain2</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tokens1</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tokens2</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">subsequence1</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">subsequence2</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">agg</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">mean&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ensemble_agg</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">mean&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/foldkit/af3_ensemble.html#AF3Ensemble.get_ensemble_ipae"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#foldkit.af3_ensemble.AF3Ensemble.get_ensemble_ipae" title="Link to this definition">#</a></dt>
 <dd><p>Return the ensemble aggregated interface pae (predicted alignment error) score.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -746,6 +815,12 @@ Only optional if <cite>tokens1</cite> and <cite>tokens2</cite> are provided</p><
 Only optional if <cite>chain1</cite> and <cite>chain2</cite> are provided</p></li>
 <li><p><strong>tokens2</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><em>list</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>]</em><em>, </em><em>optional</em>) – If provided, computes the ipae for this specific pair of token lists.
 Only optional if <cite>chain1</cite> and <cite>chain2</cite> are provided</p></li>
+<li><p><strong>subsequence1</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – If provided, restricts the corresponding side to this subsequence of
+<cite>chain1</cite> / <cite>chain2</cite>. Each must occur exactly once in its chain. A side
+without a subsequence uses its whole chain. Requires <cite>chain1</cite> and <cite>chain2</cite>.</p></li>
+<li><p><strong>subsequence2</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – If provided, restricts the corresponding side to this subsequence of
+<cite>chain1</cite> / <cite>chain2</cite>. Each must occur exactly once in its chain. A side
+without a subsequence uses its whole chain. Requires <cite>chain1</cite> and <cite>chain2</cite>.</p></li>
 <li><p><strong>agg</strong> (<em>callable</em><em>, </em><em>default=np.mean</em>) – Aggregation function to apply to the selected values.</p></li>
 <li><p><strong>ensemble_agg</strong> (<em>callable</em><em>, </em><em>default=np.mean</em>) – Aggregation function to apply to the ensemble of values.</p></li>
 </ul>
@@ -819,7 +894,7 @@ Otherwise, returns the global iptm score for all pairs of chains</p></li>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="foldkit.af3_ensemble.AF3Ensemble.get_ensemble_pae">
-<span class="sig-name descname"><span class="pre">get_ensemble_pae</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">chain</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tokens</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">agg</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">mean&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ensemble_agg</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">mean&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/foldkit/af3_ensemble.html#AF3Ensemble.get_ensemble_pae"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#foldkit.af3_ensemble.AF3Ensemble.get_ensemble_pae" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">get_ensemble_pae</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">chain</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">tokens</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">subsequence</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">agg</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">mean&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ensemble_agg</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">mean&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/foldkit/af3_ensemble.html#AF3Ensemble.get_ensemble_pae"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#foldkit.af3_ensemble.AF3Ensemble.get_ensemble_pae" title="Link to this definition">#</a></dt>
 <dd><p>Return the ensemble-aggregated pae (predicted alignment error) score.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
@@ -829,6 +904,9 @@ If None, returns the score across all tokens (residues) in the structure.</p></l
 <li><p><strong>tokens</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><em>list</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>]</em><em>, </em><em>optional</em>) – If provided, computes the pae for specific tokens.
 If None, returns the score across all tokens (residues) in the structure.
 Cannot be used in combination with “chain”</p></li>
+<li><p><strong>subsequence</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – If provided, computes the pae for this subsequence of <cite>chain</cite>.
+Requires <cite>chain</cite>; the subsequence must occur exactly once in it.
+Cannot be used in combination with <cite>tokens</cite>.</p></li>
 <li><p><strong>agg</strong> (<em>callable</em><em>, </em><em>default=np.mean</em>) – Aggregation function to apply to the selected values.</p></li>
 <li><p><strong>ensemble_agg</strong> (<em>callable</em><em>, </em><em>default=np.mean</em>) – Aggregation function to apply to the ensemble of values.</p></li>
 </ul>
@@ -848,16 +926,19 @@ structure and then aggregated across ensemble.</p>
 
 <dl class="py method">
 <dt class="sig sig-object py" id="foldkit.af3_ensemble.AF3Ensemble.get_ensemble_plddt">
-<span class="sig-name descname"><span class="pre">get_ensemble_plddt</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">chain</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">atoms</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">agg</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">mean&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ensemble_agg</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">mean&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/foldkit/af3_ensemble.html#AF3Ensemble.get_ensemble_plddt"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#foldkit.af3_ensemble.AF3Ensemble.get_ensemble_plddt" title="Link to this definition">#</a></dt>
+<span class="sig-name descname"><span class="pre">get_ensemble_plddt</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">chain</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">atoms</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">subsequence</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">agg</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">mean&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ensemble_agg</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;function</span> <span class="pre">mean&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/foldkit/af3_ensemble.html#AF3Ensemble.get_ensemble_plddt"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#foldkit.af3_ensemble.AF3Ensemble.get_ensemble_plddt" title="Link to this definition">#</a></dt>
 <dd><p>Return the ensemble-aggregated plddt score.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
 <li><p><strong>chain</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – If provided, computes the plddt for this specific chain.
-If None, returns the score across all tokens (residues) in the structure.</p></li>
+If None, returns the score across all atoms in the structure.</p></li>
 <li><p><strong>atoms</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><em>list</em></a><em>[</em><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>]</em><em>, </em><em>optional</em>) – If provided, computes the plddt for specific atoms.
 If None, returns the score across all atoms in the structure.
 Cannot be used in combination with “chain”</p></li>
+<li><p><strong>subsequence</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em>, </em><em>optional</em>) – If provided, computes the plddt for this subsequence of <cite>chain</cite>.
+Requires <cite>chain</cite>; the subsequence must occur exactly once in it.
+Cannot be used in combination with <cite>atoms</cite>.</p></li>
 <li><p><strong>agg</strong> (<em>callable</em><em>, </em><em>default=np.mean</em>) – Aggregation function to apply to the selected values.</p></li>
 <li><p><strong>ensemble_agg</strong> (<em>callable</em><em>, </em><em>default=np.mean</em>) – Aggregation function to apply to the ensemble of values.</p></li>
 </ul>
@@ -899,102 +980,44 @@ If None, returns the global score across all chains in the structure.</p></li>
 </dd></dl>
 
 <dl class="py method">
-<dt class="sig sig-object py" id="foldkit.af3_ensemble.AF3Ensemble.get_result_by_seed_and_sample">
-<span class="sig-name descname"><span class="pre">get_result_by_seed_and_sample</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">seed</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sample</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/foldkit/af3_ensemble.html#AF3Ensemble.get_result_by_seed_and_sample"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#foldkit.af3_ensemble.AF3Ensemble.get_result_by_seed_and_sample" title="Link to this definition">#</a></dt>
-<dd><dl class="field-list simple">
-<dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="foldkit.af3_result.AF3Result.html#foldkit.af3_result.AF3Result" title="foldkit.af3_result.AF3Result"><code class="xref py py-class docutils literal notranslate"><span class="pre">AF3Result</span></code></a></span></p>
-</dd>
-<dt class="field-even">Parameters<span class="colon">:</span></dt>
-<dd class="field-even"><ul class="simple">
-<li><p><strong>seed</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>)</p></li>
-<li><p><strong>sample</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a>)</p></li>
-</ul>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="foldkit.af3_ensemble.AF3Ensemble.get_top_ranked_result">
-<span class="sig-name descname"><span class="pre">get_top_ranked_result</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/foldkit/af3_ensemble.html#AF3Ensemble.get_top_ranked_result"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#foldkit.af3_ensemble.AF3Ensemble.get_top_ranked_result" title="Link to this definition">#</a></dt>
-<dd><dl class="field-list simple">
-<dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="foldkit.af3_result.AF3Result.html#foldkit.af3_result.AF3Result" title="foldkit.af3_result.AF3Result"><code class="xref py py-class docutils literal notranslate"><span class="pre">AF3Result</span></code></a></span></p>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="foldkit.af3_ensemble.AF3Ensemble.load_af3_result">
-<span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">load_af3_result</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">result_dir</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">id</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/foldkit/af3_ensemble.html#AF3Ensemble.load_af3_result"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#foldkit.af3_ensemble.AF3Ensemble.load_af3_result" title="Link to this definition">#</a></dt>
-<dd><p>Generate an AF3Ensemble for each of the samples from a run on the AF3 webserver.
-:type result_dir: <span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>
-:param result_dir:
-:type result_dir: path to directory storing results.
-:type id: <span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span>
-:param id:
-:type id: optional ID. If unset, will set to directory name</p>
-<dl class="field-list simple">
-<dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#foldkit.af3_ensemble.AF3Ensemble" title="foldkit.af3_ensemble.AF3Ensemble"><code class="xref py py-class docutils literal notranslate"><span class="pre">AF3Ensemble</span></code></a></span></p>
-</dd>
-<dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p><em>AF3Ensemble</em> – loaded AF3Ensemble</p>
-</dd>
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>result_dir</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p></li>
-<li><p><strong>id</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> | </em><em>None</em>)</p></li>
-</ul>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="foldkit.af3_ensemble.AF3Ensemble.load_compressed_result">
-<span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">load_compressed_result</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">result_dir</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">id</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/foldkit/af3_ensemble.html#AF3Ensemble.load_compressed_result"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#foldkit.af3_ensemble.AF3Ensemble.load_compressed_result" title="Link to this definition">#</a></dt>
-<dd><p>Generate an AF3Ensemble for each of the samples stored via export.
-:type result_dir: <span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a></span>
-:param result_dir:
-:type result_dir: path to directory storing results.
-:type id: <span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/library/typing.html#typing.Optional" title="(in Python v3.15)"><code class="xref py py-data docutils literal notranslate"><span class="pre">Optional</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">str</span></code></a>]</span>
-:param id:
-:type id: optional ID. If unset, will set to directory name</p>
-<dl class="field-list simple">
-<dt class="field-odd">Return type<span class="colon">:</span></dt>
-<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#foldkit.af3_ensemble.AF3Ensemble" title="foldkit.af3_ensemble.AF3Ensemble"><code class="xref py py-class docutils literal notranslate"><span class="pre">AF3Ensemble</span></code></a></span></p>
-</dd>
-<dt class="field-even">Returns<span class="colon">:</span></dt>
-<dd class="field-even"><p><em>AF3Ensemble</em> – loaded AF3Ensemble</p>
-</dd>
-<dt class="field-odd">Parameters<span class="colon">:</span></dt>
-<dd class="field-odd"><ul class="simple">
-<li><p><strong>result_dir</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>)</p></li>
-<li><p><strong>id</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a><em> | </em><em>None</em>)</p></li>
-</ul>
-</dd>
-</dl>
-</dd></dl>
-
-<dl class="py method">
-<dt class="sig sig-object py" id="foldkit.af3_ensemble.AF3Ensemble.load_webserver_result">
-<span class="property"><span class="k"><span class="pre">static</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">load_webserver_result</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">result_dir</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">seed</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">id_stem</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/foldkit/af3_ensemble.html#AF3Ensemble.load_webserver_result"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#foldkit.af3_ensemble.AF3Ensemble.load_webserver_result" title="Link to this definition">#</a></dt>
-<dd><p>Generate an AF3Ensemble for each of the samples from a run on the AF3 webserver.</p>
+<dt class="sig sig-object py" id="foldkit.af3_ensemble.AF3Ensemble.get_subchain_tokens">
+<span class="sig-name descname"><span class="pre">get_subchain_tokens</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">chain</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">subchain_seq</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">subchain_num</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/foldkit/af3_ensemble.html#AF3Ensemble.get_subchain_tokens"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#foldkit.af3_ensemble.AF3Ensemble.get_subchain_tokens" title="Link to this definition">#</a></dt>
+<dd><p>Return protein, DNA, or RNA sequence tokens.</p>
 <dl class="field-list simple">
 <dt class="field-odd">Parameters<span class="colon">:</span></dt>
 <dd class="field-odd"><ul class="simple">
-<li><p><strong>result_dir</strong> (<em>path to directory storing results.</em>)</p></li>
-<li><p><strong>seed</strong> (<em>Model seed. If unset</em><em>, </em><em>will try to infer these from a request file in result_dir.</em>)</p></li>
-<li><p><strong>id_stem</strong> (<em>Job name. If unset</em><em>, </em><em>will try to infer these from a request file in result_dir.</em>)</p></li>
+<li><p><strong>chain</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – ID for protein, DNA, or RNA chain</p></li>
+<li><p><strong>subchain_seq</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#str" title="(in Python v3.15)"><em>str</em></a>) – Subchain protein or nucleotide sequence for specified chain ID in one-letter code of specified chain</p></li>
+<li><p><strong>subchain_num</strong> (<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><em>int</em></a><em>, </em><em>default=1</em>) – If subchain sequence is repeated, specify which instance to return (1-indexed). Default is first instance.</p></li>
 </ul>
 </dd>
 <dt class="field-even">Return type<span class="colon">:</span></dt>
-<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference internal" href="#foldkit.af3_ensemble.AF3Ensemble" title="foldkit.af3_ensemble.AF3Ensemble"><code class="xref py py-class docutils literal notranslate"><span class="pre">AF3Ensemble</span></code></a></span></p>
+<dd class="field-even"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">list</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>]</span></p>
 </dd>
 <dt class="field-odd">Returns<span class="colon">:</span></dt>
-<dd class="field-odd"><p><em>AF3Ensemble</em> – loaded AF3Ensemble</p>
+<dd class="field-odd"><p><em>list[int]</em> – Token IDs corresponding to subchain residues.</p>
+</dd>
+<dt class="field-even">Raises<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError" title="(in Python v3.15)"><strong>ValueError</strong></a> – If the requested instance of <cite>subchain_seq</cite> is not in the chain</p>
 </dd>
 </dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="foldkit.af3_ensemble.AF3Ensemble.get_top_ranked_member">
+<span class="sig-name descname"><span class="pre">get_top_ranked_member</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/foldkit/af3_ensemble.html#AF3Ensemble.get_top_ranked_member"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#foldkit.af3_ensemble.AF3Ensemble.get_top_ranked_member" title="Link to this definition">#</a></dt>
+<dd><p>(seed, sample) of the member with the highest ranking_score.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><span class="sphinx_autodoc_typehints-type"><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">tuple</span></code></a>[<a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>, <a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><code class="xref py py-class docutils literal notranslate"><span class="pre">int</span></code></a>]</span></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="foldkit.af3_ensemble.AF3Ensemble.members">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">members</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#list" title="(in Python v3.15)"><span class="pre">list</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/stdtypes.html#tuple" title="(in Python v3.15)"><span class="pre">tuple</span></a><span class="p"><span class="pre">[</span></span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a><span class="p"><span class="pre">,</span></span><span class="w"> </span><a class="reference external" href="https://docs.python.org/3/builtins/functions.html#int" title="(in Python v3.15)"><span class="pre">int</span></a><span class="p"><span class="pre">]</span></span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#foldkit.af3_ensemble.AF3Ensemble.members" title="Link to this definition">#</a></dt>
+<dd><p>All (seed, sample) pairs in the ensemble, seed-major.</p>
 </dd></dl>
 
 </dd></dl>
@@ -1026,6 +1049,7 @@ If None, returns the global score across all chains in the structure.</p></li>
     <ul class="pst-show_toc_level nav section-nav flex-column">
 <li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#foldkit.af3_ensemble.AF3Ensemble"><code class="docutils literal notranslate"><span class="pre">AF3Ensemble</span></code></a><ul class="nav section-nav flex-column">
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#foldkit.af3_ensemble.AF3Ensemble.__init__"><code class="docutils literal notranslate"><span class="pre">AF3Ensemble.__init__()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#foldkit.af3_ensemble.AF3Ensemble.from_h5"><code class="docutils literal notranslate"><span class="pre">AF3Ensemble.from_h5()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#foldkit.af3_ensemble.AF3Ensemble.get_all_contact_probs"><code class="docutils literal notranslate"><span class="pre">AF3Ensemble.get_all_contact_probs()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#foldkit.af3_ensemble.AF3Ensemble.get_all_ipae"><code class="docutils literal notranslate"><span class="pre">AF3Ensemble.get_all_ipae()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#foldkit.af3_ensemble.AF3Ensemble.get_all_ipsae"><code class="docutils literal notranslate"><span class="pre">AF3Ensemble.get_all_ipsae()</span></code></a></li>
@@ -1033,6 +1057,7 @@ If None, returns the global score across all chains in the structure.</p></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#foldkit.af3_ensemble.AF3Ensemble.get_all_pae"><code class="docutils literal notranslate"><span class="pre">AF3Ensemble.get_all_pae()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#foldkit.af3_ensemble.AF3Ensemble.get_all_plddt"><code class="docutils literal notranslate"><span class="pre">AF3Ensemble.get_all_plddt()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#foldkit.af3_ensemble.AF3Ensemble.get_all_ptm"><code class="docutils literal notranslate"><span class="pre">AF3Ensemble.get_all_ptm()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#foldkit.af3_ensemble.AF3Ensemble.get_chain_seq"><code class="docutils literal notranslate"><span class="pre">AF3Ensemble.get_chain_seq()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#foldkit.af3_ensemble.AF3Ensemble.get_ensemble_contact_probs"><code class="docutils literal notranslate"><span class="pre">AF3Ensemble.get_ensemble_contact_probs()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#foldkit.af3_ensemble.AF3Ensemble.get_ensemble_ipae"><code class="docutils literal notranslate"><span class="pre">AF3Ensemble.get_ensemble_ipae()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#foldkit.af3_ensemble.AF3Ensemble.get_ensemble_ipsae"><code class="docutils literal notranslate"><span class="pre">AF3Ensemble.get_ensemble_ipsae()</span></code></a></li>
@@ -1040,11 +1065,9 @@ If None, returns the global score across all chains in the structure.</p></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#foldkit.af3_ensemble.AF3Ensemble.get_ensemble_pae"><code class="docutils literal notranslate"><span class="pre">AF3Ensemble.get_ensemble_pae()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#foldkit.af3_ensemble.AF3Ensemble.get_ensemble_plddt"><code class="docutils literal notranslate"><span class="pre">AF3Ensemble.get_ensemble_plddt()</span></code></a></li>
 <li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#foldkit.af3_ensemble.AF3Ensemble.get_ensemble_ptm"><code class="docutils literal notranslate"><span class="pre">AF3Ensemble.get_ensemble_ptm()</span></code></a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#foldkit.af3_ensemble.AF3Ensemble.get_result_by_seed_and_sample"><code class="docutils literal notranslate"><span class="pre">AF3Ensemble.get_result_by_seed_and_sample()</span></code></a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#foldkit.af3_ensemble.AF3Ensemble.get_top_ranked_result"><code class="docutils literal notranslate"><span class="pre">AF3Ensemble.get_top_ranked_result()</span></code></a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#foldkit.af3_ensemble.AF3Ensemble.load_af3_result"><code class="docutils literal notranslate"><span class="pre">AF3Ensemble.load_af3_result()</span></code></a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#foldkit.af3_ensemble.AF3Ensemble.load_compressed_result"><code class="docutils literal notranslate"><span class="pre">AF3Ensemble.load_compressed_result()</span></code></a></li>
-<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#foldkit.af3_ensemble.AF3Ensemble.load_webserver_result"><code class="docutils literal notranslate"><span class="pre">AF3Ensemble.load_webserver_result()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#foldkit.af3_ensemble.AF3Ensemble.get_subchain_tokens"><code class="docutils literal notranslate"><span class="pre">AF3Ensemble.get_subchain_tokens()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#foldkit.af3_ensemble.AF3Ensemble.get_top_ranked_member"><code class="docutils literal notranslate"><span class="pre">AF3Ensemble.get_top_ranked_member()</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#foldkit.af3_ensemble.AF3Ensemble.members"><code class="docutils literal notranslate"><span class="pre">AF3Ensemble.members</span></code></a></li>
 </ul>
 </li>
 </ul>

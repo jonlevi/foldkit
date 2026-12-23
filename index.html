@@ -54,7 +54,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.2" />
+  <meta name="docsearch:version" content="2.0.1" />
   
     
     <script src="_static/searchtools.js"></script>
@@ -410,7 +410,7 @@ Installation</div>
 <div class="sd-card-body docutils">
 <div class="sd-card-title sd-font-weight-bold docutils">
 Tutorial</div>
-<p class="sd-card-text">Walk through loading single structures, ensembles, and the CLI.</p>
+<p class="sd-card-text">Walk through exporting and loading data.</p>
 </div>
 <a class="sd-stretched-link sd-hide-link-text reference internal" href="tutorial.html"><span class="doc">Tutorial</span></a></div>
 </div>
@@ -419,7 +419,7 @@ Tutorial</div>
 <div class="sd-card-body docutils">
 <div class="sd-card-title sd-font-weight-bold docutils">
 API Reference</div>
-<p class="sd-card-text">Full documentation for <code class="docutils literal notranslate"><span class="pre">AF3Result</span></code>, <code class="docutils literal notranslate"><span class="pre">AF3Ensemble</span></code>, and the CLI.</p>
+<p class="sd-card-text">Full documentation for python API.</p>
 </div>
 <a class="sd-stretched-link sd-hide-link-text reference internal" href="api.html"><span class="doc">API Reference</span></a></div>
 </div>
@@ -471,13 +471,11 @@ dramatically without losing any of the underlying data:</p>
 <h2>Quick example<a class="headerlink" href="#quick-example" title="Link to this heading">#</a></h2>
 <div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">import</span><span class="w"> </span><span class="nn">foldkit</span>
 
-<span class="n">result</span> <span class="o">=</span> <span class="n">foldkit</span><span class="o">.</span><span class="n">AF3Result</span><span class="o">.</span><span class="n">load_af3_result</span><span class="p">(</span><span class="s2">"tutorial_example/single_result"</span><span class="p">)</span>
-<span class="n">result</span><span class="o">.</span><span class="n">get_ptm</span><span class="p">()</span>                          <span class="c1"># mean global PTM</span>
-<span class="n">result</span><span class="o">.</span><span class="n">get_ipae</span><span class="p">(</span><span class="n">chain1</span><span class="o">=</span><span class="s2">"B"</span><span class="p">,</span> <span class="n">chain2</span><span class="o">=</span><span class="s2">"P"</span><span class="p">)</span>    <span class="c1"># interface PAE between two chains</span>
+<span class="n">result_obj</span> <span class="o">=</span> <span class="n">foldkit</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="s2">"tutorial_example/ensemble_result_h5"</span><span class="p">)</span>
+<span class="n">result_obj</span><span class="o">.</span><span class="n">get_ensemble_ipae</span><span class="p">(</span><span class="n">chain1</span><span class="o">=</span><span class="s2">"B"</span><span class="p">,</span> <span class="n">chain2</span><span class="o">=</span><span class="s2">"P"</span><span class="p">)</span>
 </pre></div>
 </div>
-<p>See the <a class="reference internal" href="tutorial.html"><span class="doc">Tutorial</span></a> for the full walkthrough, including ensembles and the
-command-line interface.</p>
+<p>See the <a class="reference internal" href="tutorial.html"><span class="doc">Tutorial</span></a> for the full walkthrough.</p>
 <div class="toctree-wrapper compound">
 </div>
 </section>

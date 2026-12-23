@@ -52,7 +52,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="color-scheme" content="light dark"/>
   <meta name="docsearch:language" content="en"/>
-  <meta name="docsearch:version" content="1.0.2" />
+  <meta name="docsearch:version" content="2.0.1" />
   
     
     <script src="../../_static/searchtools.js"></script>
@@ -414,312 +414,145 @@
 <span></span><span class="c1"># PYTHON_ARGCOMPLETE_OK</span>
 <span class="sd">"""</span>
 <span class="sd">foldkit.cli</span>
-<span class="sd">Command-line interface for converting AlphaFold3 confidence outputs to NPZ format.</span>
+<span class="sd">Command-line interface for FoldKit.</span>
 <span class="sd">"""</span>
 
 <span class="kn">import</span><span class="w"> </span><span class="nn">argparse</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">sys</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
 <span class="kn">import</span><span class="w"> </span><span class="nn">argcomplete</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">argcomplete.completers</span><span class="w"> </span><span class="kn">import</span> <span class="n">DirectoriesCompleter</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">csv</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">os</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">shutil</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">tqdm</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">concurrent.futures</span><span class="w"> </span><span class="kn">import</span> <span class="n">ThreadPoolExecutor</span><span class="p">,</span> <span class="n">as_completed</span>
-<span class="kn">import</span><span class="w"> </span><span class="nn">threading</span>
 
-<span class="kn">from</span><span class="w"> </span><span class="nn">.af3_result</span><span class="w"> </span><span class="kn">import</span> <span class="n">AF3Result</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.af3_ensemble</span><span class="w"> </span><span class="kn">import</span> <span class="n">AF3Ensemble</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">.storage</span><span class="w"> </span><span class="kn">import</span> <span class="n">save_af3_result</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.af3_compress</span><span class="w"> </span><span class="kn">import</span> <span class="n">compress_single</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">available_cpu_count</span><span class="p">():</span>
-    <span class="k">try</span><span class="p">:</span>
-        <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">sched_getaffinity</span><span class="p">(</span><span class="mi">0</span><span class="p">))</span>
-    <span class="k">except</span> <span class="ne">AttributeError</span><span class="p">:</span>
-        <span class="c1"># sched_getaffinity is Linux-only; fall back on other platforms</span>
-        <span class="k">return</span> <span class="n">multiprocessing</span><span class="o">.</span><span class="n">cpu_count</span><span class="p">()</span>
+<span class="n">EPILOG</span> <span class="o">=</span> <span class="s2">"""</span><span class="se">\</span>
+<span class="s2">examples:</span>
+<span class="s2">  foldkit export -i raw/my_job -o compressed/my_job</span>
+<span class="s2">  foldkit export -i raw/my_job -o compressed/my_job --verify</span>
+<span class="s2">  foldkit export -i raw/my_job -o compressed/my_job --verify --delete</span>
+
+<span class="s2">To export many directories in parallel, run this command once per directory</span>
+<span class="s2">from a Slurm/LSF job array, GNU parallel, or a shell loop.</span>
+<span class="s2">"""</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">write_ranking_csv</span><span class="p">(</span><span class="n">ranking_scores</span><span class="p">,</span> <span class="n">output_file</span><span class="p">):</span>
-    <span class="k">with</span> <span class="nb">open</span><span class="p">(</span><span class="n">output_file</span><span class="p">,</span> <span class="s2">"w"</span><span class="p">,</span> <span class="n">newline</span><span class="o">=</span><span class="s2">""</span><span class="p">)</span> <span class="k">as</span> <span class="n">f</span><span class="p">:</span>
-        <span class="n">writer</span> <span class="o">=</span> <span class="n">csv</span><span class="o">.</span><span class="n">writer</span><span class="p">(</span><span class="n">f</span><span class="p">)</span>
-
-        <span class="c1"># Header</span>
-        <span class="n">writer</span><span class="o">.</span><span class="n">writerow</span><span class="p">([</span><span class="s2">"seed"</span><span class="p">,</span> <span class="s2">"sample"</span><span class="p">,</span> <span class="s2">"ranking_score"</span><span class="p">])</span>
-
-        <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">ranking_score</span> <span class="ow">in</span> <span class="n">ranking_scores</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-            <span class="n">match</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="sa">r</span><span class="s2">"seed-(\d+)_sample-(\d+)"</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span>
-
-            <span class="k">if</span> <span class="n">match</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-                <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Invalid key format: </span><span class="si">{</span><span class="n">key</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-
-            <span class="n">seed</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span>
-            <span class="n">sample</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">2</span><span class="p">))</span>
-
-            <span class="n">writer</span><span class="o">.</span><span class="n">writerow</span><span class="p">([</span><span class="n">seed</span><span class="p">,</span> <span class="n">sample</span><span class="p">,</span> <span class="n">ranking_score</span><span class="p">])</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">export_result</span><span class="p">(</span>
+    <span class="n">input_directory</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="n">output_directory</span><span class="p">:</span> <span class="nb">str</span> <span class="o">|</span> <span class="n">Path</span><span class="p">,</span>
+    <span class="n">overwrite</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">verify</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">delete</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Export one AlphaFold3 result (all seeds/samples) to compressed format."""</span>
+    <span class="n">compress_single</span><span class="p">(</span>
+        <span class="n">input_directory</span><span class="p">,</span>
+        <span class="n">output_directory</span><span class="p">,</span>
+        <span class="n">overwrite</span><span class="p">,</span>
+        <span class="n">verify</span><span class="p">,</span>
+        <span class="n">delete</span><span class="p">,</span>
+    <span class="p">)</span>
 
 
-<span class="k">def</span><span class="w"> </span><span class="nf">get_cif_paths</span><span class="p">(</span><span class="n">top</span><span class="p">):</span>
-
-    <span class="n">sample_paths</span> <span class="o">=</span> <span class="p">{}</span>
-
-    <span class="k">for</span> <span class="n">_path</span> <span class="ow">in</span> <span class="n">top</span><span class="o">.</span><span class="n">iterdir</span><span class="p">():</span>
-        <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">_path</span><span class="p">)</span>
-        <span class="k">if</span> <span class="s2">"cif"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">_path</span><span class="o">.</span><span class="n">name</span><span class="p">:</span>
-            <span class="k">continue</span>
-
-        <span class="n">match</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">"_model_(\d+)\.cif$"</span><span class="p">,</span> <span class="n">path</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
-
-        <span class="k">if</span> <span class="n">match</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Could not extract sample number from: </span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-
-        <span class="n">sample</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span>
-        <span class="n">sample_paths</span><span class="p">[</span><span class="n">sample</span><span class="p">]</span> <span class="o">=</span> <span class="nb">str</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
-
-    <span class="k">return</span> <span class="n">sample_paths</span>
-
-
-<div class="viewcode-block" id="export_single_result">
-<a class="viewcode-back" href="../../generated/foldkit.cli.export_single_result.html#foldkit.cli.export_single_result">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">export_single_result</span><span class="p">(</span><span class="n">input_directory</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">output_directory</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">verbose</span><span class="p">:</span> <span class="nb">bool</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Export a single AlphaFold3 Result subdirectory to compressed format."""</span>
-    <span class="n">input_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">input_directory</span><span class="p">)</span>
-    <span class="n">output_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">output_directory</span><span class="p">)</span>
-    <span class="n">output_path</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-
-    <span class="k">try</span><span class="p">:</span>
-        <span class="n">cif_path</span> <span class="o">=</span> <span class="kc">None</span>
-        <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">input_path</span><span class="o">.</span><span class="n">iterdir</span><span class="p">():</span>
-            <span class="k">if</span> <span class="s2">"json"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">p</span><span class="o">.</span><span class="n">name</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">p</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
-                <span class="n">shutil</span><span class="o">.</span><span class="n">copyfile</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">output_path</span><span class="p">,</span> <span class="n">p</span><span class="o">.</span><span class="n">name</span><span class="p">))</span>
-                <span class="k">if</span> <span class="s2">"cif"</span> <span class="ow">in</span> <span class="n">p</span><span class="o">.</span><span class="n">name</span><span class="p">:</span>
-                    <span class="n">cif_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">output_path</span><span class="p">,</span> <span class="n">p</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
-        <span class="n">res</span> <span class="o">=</span> <span class="n">AF3Result</span><span class="o">.</span><span class="n">load_af3_result</span><span class="p">(</span><span class="n">input_path</span><span class="p">)</span>
-        <span class="n">outfile</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">output_path</span><span class="p">,</span> <span class="s2">"confidences.npz"</span><span class="p">)</span>
-        <span class="n">save_af3_result</span><span class="p">(</span><span class="n">res</span><span class="p">,</span> <span class="n">outfile</span><span class="p">,</span> <span class="n">override_cif_path</span><span class="o">=</span><span class="n">cif_path</span><span class="p">)</span>
-        <span class="k">if</span> <span class="n">verbose</span><span class="p">:</span>
-            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"✅ Exported Data to : </span><span class="si">{</span><span class="n">output_path</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-
-    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"❌ Failed to export </span><span class="si">{</span><span class="n">input_path</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span></div>
-
-
-
-<div class="viewcode-block" id="export_ensemble_result">
-<a class="viewcode-back" href="../../generated/foldkit.cli.export_ensemble_result.html#foldkit.cli.export_ensemble_result">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">export_ensemble_result</span><span class="p">(</span><span class="n">input_directory</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">output_directory</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">verbose</span><span class="p">:</span> <span class="nb">bool</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Export a single AlphaFold3 Ensemble Result with multiple subdirectories for each seed and sample."""</span>
-    <span class="n">input_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">input_directory</span><span class="p">)</span>
-    <span class="n">output_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">output_directory</span><span class="p">)</span>
-    <span class="n">output_path</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-
-    <span class="n">ranking_files</span> <span class="o">=</span> <span class="nb">list</span><span class="p">(</span><span class="n">input_path</span><span class="o">.</span><span class="n">glob</span><span class="p">(</span><span class="s2">"*ranking_scores.csv"</span><span class="p">))</span>
-    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">ranking_files</span><span class="p">)</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">Exception</span><span class="p">(</span><span class="s2">"Could not find ranking_scores.csv file"</span><span class="p">)</span>
-    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">ranking_files</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">1</span><span class="p">:</span>
-        <span class="k">raise</span> <span class="ne">Exception</span><span class="p">(</span>
-            <span class="s2">"Found multiple ranking_scores.csv files and don't know which to use."</span>
-        <span class="p">)</span>
-    <span class="n">ranking_file</span> <span class="o">=</span> <span class="n">ranking_files</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
-
-    <span class="n">shutil</span><span class="o">.</span><span class="n">copyfile</span><span class="p">(</span><span class="n">ranking_file</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">output_path</span><span class="p">,</span> <span class="s2">"ranking_scores.csv"</span><span class="p">))</span>
-
-    <span class="c1"># Save each subdirectory</span>
-    <span class="n">subdirectories</span> <span class="o">=</span> <span class="p">[</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">input_path</span><span class="o">.</span><span class="n">iterdir</span><span class="p">()</span> <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">is_dir</span><span class="p">()]</span>
-
-    <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">subdirectories</span><span class="p">:</span>
-        <span class="k">try</span><span class="p">:</span>
-            <span class="n">suboutput_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">output_path</span><span class="p">,</span> <span class="n">path</span><span class="o">.</span><span class="n">name</span><span class="p">))</span>
-            <span class="n">suboutput_dir</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-            <span class="n">export_single_result</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">suboutput_dir</span><span class="p">,</span> <span class="n">verbose</span><span class="p">)</span>
-        <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"❌ Failed to process </span><span class="si">{</span><span class="n">path</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span></div>
-
-
-
-<div class="viewcode-block" id="export_webserver_result">
-<a class="viewcode-back" href="../../generated/foldkit.cli.export_webserver_result.html#foldkit.cli.export_webserver_result">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">export_webserver_result</span><span class="p">(</span><span class="n">input_directory</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">output_directory</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span> <span class="n">verbose</span><span class="p">:</span> <span class="nb">bool</span><span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Export a single AlphaFold3 Webserver result with multiple files for each sample, usually for one seed."""</span>
-    <span class="n">input_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">input_directory</span><span class="p">)</span>
-    <span class="n">output_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">output_directory</span><span class="p">)</span>
-    <span class="n">output_path</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-
-    <span class="k">try</span><span class="p">:</span>
-        <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">input_path</span><span class="o">.</span><span class="n">iterdir</span><span class="p">():</span>
-            <span class="k">if</span> <span class="s2">"json"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">p</span><span class="o">.</span><span class="n">name</span> <span class="ow">and</span> <span class="ow">not</span> <span class="n">p</span><span class="o">.</span><span class="n">is_dir</span><span class="p">():</span>
-                <span class="n">shutil</span><span class="o">.</span><span class="n">copyfile</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">output_path</span><span class="p">,</span> <span class="n">p</span><span class="o">.</span><span class="n">name</span><span class="p">))</span>
-
-        <span class="n">ensemble</span> <span class="o">=</span> <span class="n">AF3Ensemble</span><span class="o">.</span><span class="n">load_webserver_result</span><span class="p">(</span><span class="n">input_path</span><span class="p">)</span>
-        <span class="n">cif_paths</span> <span class="o">=</span> <span class="n">get_cif_paths</span><span class="p">(</span><span class="n">output_path</span><span class="p">)</span>
-        <span class="k">for</span> <span class="n">key</span><span class="p">,</span> <span class="n">res</span> <span class="ow">in</span> <span class="n">ensemble</span><span class="o">.</span><span class="n">af3_results</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
-            <span class="n">subdir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">output_path</span><span class="p">,</span> <span class="n">key</span><span class="p">))</span>
-            <span class="n">subdir</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-            <span class="n">outfile</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">subdir</span><span class="p">,</span> <span class="s2">"confidences.npz"</span><span class="p">)</span>
-            <span class="n">match</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">match</span><span class="p">(</span><span class="sa">r</span><span class="s2">"seed-(\d+)_sample-(\d+)"</span><span class="p">,</span> <span class="n">key</span><span class="p">)</span>
-            <span class="n">seed</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">))</span>
-            <span class="n">sample</span> <span class="o">=</span> <span class="nb">int</span><span class="p">(</span><span class="n">match</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">2</span><span class="p">))</span>
-            <span class="n">new_cif_path</span> <span class="o">=</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">subdir</span><span class="p">,</span> <span class="s2">"model.cif"</span><span class="p">)</span>
-            <span class="n">shutil</span><span class="o">.</span><span class="n">move</span><span class="p">(</span><span class="n">cif_paths</span><span class="p">[</span><span class="n">sample</span><span class="p">],</span> <span class="n">new_cif_path</span><span class="p">)</span>
-            <span class="n">save_af3_result</span><span class="p">(</span><span class="n">res</span><span class="p">,</span> <span class="n">outfile</span><span class="p">,</span> <span class="n">override_cif_path</span><span class="o">=</span><span class="n">new_cif_path</span><span class="p">)</span>
-
-        <span class="n">write_ranking_csv</span><span class="p">(</span>
-            <span class="n">ensemble</span><span class="o">.</span><span class="n">af3_ranking_scores</span><span class="p">,</span> <span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">output_path</span><span class="p">,</span> <span class="s2">"ranking_scores.csv"</span><span class="p">)</span>
-        <span class="p">)</span>
-
-        <span class="k">if</span> <span class="n">verbose</span><span class="p">:</span>
-            <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"✅ Exported Data to : </span><span class="si">{</span><span class="n">output_path</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-
-    <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"❌ Failed to export </span><span class="si">{</span><span class="n">input_path</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span></div>
-
-
-
-<div class="viewcode-block" id="batch_export">
-<a class="viewcode-back" href="../../generated/foldkit.cli.batch_export.html#foldkit.cli.batch_export">[docs]</a>
-<span class="k">def</span><span class="w"> </span><span class="nf">batch_export</span><span class="p">(</span>
-    <span class="n">input_directory</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-    <span class="n">output_directory</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
-    <span class="n">verbose</span><span class="p">:</span> <span class="nb">bool</span><span class="p">,</span>
-    <span class="n">multithreading</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
-    <span class="n">max_workers</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
-<span class="p">):</span>
-<span class="w">    </span><span class="sd">"""Export multiple AlphaFold3 Ensemble Results, each with multiple subdirectories for each seed and sample."""</span>
-    <span class="n">input_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">input_directory</span><span class="p">)</span>
-    <span class="n">output_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">output_directory</span><span class="p">)</span>
-    <span class="n">output_path</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">parents</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-
-    <span class="n">subdirectories</span> <span class="o">=</span> <span class="p">[</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">input_path</span><span class="o">.</span><span class="n">iterdir</span><span class="p">()</span> <span class="k">if</span> <span class="n">p</span><span class="o">.</span><span class="n">is_dir</span><span class="p">()]</span>
-
-    <span class="k">def</span><span class="w"> </span><span class="nf">_export_one</span><span class="p">(</span><span class="n">path</span><span class="p">:</span> <span class="n">Path</span><span class="p">):</span>
-        <span class="k">if</span> <span class="n">verbose</span><span class="p">:</span>
-            <span class="n">tqdm</span><span class="o">.</span><span class="n">tqdm</span><span class="o">.</span><span class="n">write</span><span class="p">(</span>
-                <span class="sa">f</span><span class="s2">"[</span><span class="si">{</span><span class="n">path</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">] running on thread </span><span class="si">{</span><span class="n">threading</span><span class="o">.</span><span class="n">current_thread</span><span class="p">()</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">"</span>
-            <span class="p">)</span>
-        <span class="n">suboutput_dir</span> <span class="o">=</span> <span class="n">output_path</span> <span class="o">/</span> <span class="n">path</span><span class="o">.</span><span class="n">name</span>
-        <span class="n">suboutput_dir</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-        <span class="n">export_ensemble_result</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">suboutput_dir</span><span class="p">,</span> <span class="n">verbose</span><span class="p">)</span>
-        <span class="k">return</span> <span class="n">path</span><span class="o">.</span><span class="n">name</span>
-
-    <span class="k">if</span> <span class="n">multithreading</span><span class="p">:</span>
-        <span class="k">if</span> <span class="n">max_workers</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-            <span class="k">try</span><span class="p">:</span>
-                <span class="n">max_workers</span> <span class="o">=</span> <span class="n">available_cpu_count</span><span class="p">()</span>
-            <span class="k">except</span> <span class="ne">Exception</span><span class="p">:</span>
-                <span class="n">max_workers</span> <span class="o">=</span> <span class="mi">4</span>  <span class="c1"># safe fallback if detection fails entirely</span>
-        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Running in multithreading mode with max_workers=</span><span class="si">{</span><span class="n">max_workers</span><span class="si">}</span><span class="s2">..."</span><span class="p">)</span>
-        <span class="k">with</span> <span class="n">ThreadPoolExecutor</span><span class="p">(</span><span class="n">max_workers</span><span class="o">=</span><span class="n">max_workers</span><span class="p">)</span> <span class="k">as</span> <span class="n">executor</span><span class="p">:</span>
-            <span class="n">futures</span> <span class="o">=</span> <span class="p">{</span><span class="n">executor</span><span class="o">.</span><span class="n">submit</span><span class="p">(</span><span class="n">_export_one</span><span class="p">,</span> <span class="n">p</span><span class="p">):</span> <span class="n">p</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">subdirectories</span><span class="p">}</span>
-            <span class="k">for</span> <span class="n">future</span> <span class="ow">in</span> <span class="n">tqdm</span><span class="o">.</span><span class="n">tqdm</span><span class="p">(</span><span class="n">as_completed</span><span class="p">(</span><span class="n">futures</span><span class="p">),</span> <span class="n">total</span><span class="o">=</span><span class="nb">len</span><span class="p">(</span><span class="n">futures</span><span class="p">)):</span>
-                <span class="k">try</span><span class="p">:</span>
-                    <span class="n">future</span><span class="o">.</span><span class="n">result</span><span class="p">()</span>
-                <span class="k">except</span> <span class="ne">Exception</span> <span class="k">as</span> <span class="n">e</span><span class="p">:</span>
-                    <span class="n">tqdm</span><span class="o">.</span><span class="n">tqdm</span><span class="o">.</span><span class="n">write</span><span class="p">(</span><span class="sa">f</span><span class="s2">"FAILED </span><span class="si">{</span><span class="n">futures</span><span class="p">[</span><span class="n">future</span><span class="p">]</span><span class="o">.</span><span class="n">name</span><span class="si">}</span><span class="s2">: </span><span class="si">{</span><span class="n">e</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
-    <span class="k">else</span><span class="p">:</span>
-        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"Running with multithreading=False..."</span><span class="p">)</span>
-        <span class="k">for</span> <span class="n">path</span> <span class="ow">in</span> <span class="n">tqdm</span><span class="o">.</span><span class="n">tqdm</span><span class="p">(</span><span class="n">subdirectories</span><span class="p">):</span>
-            <span class="n">suboutput_dir</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">os</span><span class="o">.</span><span class="n">path</span><span class="o">.</span><span class="n">join</span><span class="p">(</span><span class="n">output_path</span><span class="p">,</span> <span class="n">path</span><span class="o">.</span><span class="n">name</span><span class="p">))</span>
-            <span class="n">suboutput_dir</span><span class="o">.</span><span class="n">mkdir</span><span class="p">(</span><span class="n">exist_ok</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-            <span class="n">export_ensemble_result</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">suboutput_dir</span><span class="p">,</span> <span class="n">verbose</span><span class="p">)</span></div>
-
-
-
-<span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">():</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">build_parser</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="n">argparse</span><span class="o">.</span><span class="n">ArgumentParser</span><span class="p">:</span>
     <span class="n">parser</span> <span class="o">=</span> <span class="n">argparse</span><span class="o">.</span><span class="n">ArgumentParser</span><span class="p">(</span>
-        <span class="n">description</span><span class="o">=</span><span class="s2">"Export AlphaFold3 result directories into compressed format."</span>
-        <span class="s2">"Converts confidences into npz format and copies over the rest of the data as is (except the _input_data.json which is redundant)."</span>
+        <span class="n">prog</span><span class="o">=</span><span class="s2">"foldkit"</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="s2">"Toolkit for working with and storing AlphaFold3 results."</span><span class="p">,</span>
     <span class="p">)</span>
 
-    <span class="n">parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
-        <span class="s2">"--verbose"</span><span class="p">,</span>
-        <span class="s2">"-v"</span><span class="p">,</span>
+    <span class="n">subparsers</span> <span class="o">=</span> <span class="n">parser</span><span class="o">.</span><span class="n">add_subparsers</span><span class="p">(</span>
+        <span class="n">dest</span><span class="o">=</span><span class="s2">"command"</span><span class="p">,</span>
+        <span class="n">required</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="p">)</span>
+
+    <span class="c1"># ---------------------------------------------------------</span>
+    <span class="c1"># Export subcommand</span>
+    <span class="c1"># ---------------------------------------------------------</span>
+    <span class="n">export_parser</span> <span class="o">=</span> <span class="n">subparsers</span><span class="o">.</span><span class="n">add_parser</span><span class="p">(</span>
+        <span class="s2">"export"</span><span class="p">,</span>
+        <span class="n">description</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">"Export one AlphaFold3 result directory (all seeds and samples) "</span>
+            <span class="s2">"into compressed format: confidences are merged into a single "</span>
+            <span class="s2">"confidences.h5, and each model .cif is compressed with zstd."</span>
+        <span class="p">),</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"Export an AlphaFold3 result to compressed format."</span><span class="p">,</span>
+        <span class="n">epilog</span><span class="o">=</span><span class="n">EPILOG</span><span class="p">,</span>
+        <span class="n">formatter_class</span><span class="o">=</span><span class="n">argparse</span><span class="o">.</span><span class="n">RawDescriptionHelpFormatter</span><span class="p">,</span>
+    <span class="p">)</span>
+
+    <span class="n">export_parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"-i"</span><span class="p">,</span>
+        <span class="s2">"--input-directory"</span><span class="p">,</span>
+        <span class="n">required</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">"AF3 result directory (or .zip) containing the seed/sample "</span>
+            <span class="s2">"subdirectories, or the webserver output files."</span>
+        <span class="p">),</span>
+    <span class="p">)</span><span class="o">.</span><span class="n">completer</span> <span class="o">=</span> <span class="n">DirectoriesCompleter</span><span class="p">()</span>
+
+    <span class="n">export_parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"-o"</span><span class="p">,</span>
+        <span class="s2">"--output-directory"</span><span class="p">,</span>
+        <span class="n">required</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"Directory to write the compressed result to (created if missing)."</span><span class="p">,</span>
+    <span class="p">)</span><span class="o">.</span><span class="n">completer</span> <span class="o">=</span> <span class="n">DirectoriesCompleter</span><span class="p">()</span>
+
+    <span class="n">export_parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--overwrite"</span><span class="p">,</span>
         <span class="n">action</span><span class="o">=</span><span class="s2">"store_true"</span><span class="p">,</span>
-        <span class="n">help</span><span class="o">=</span><span class="s2">"Print detailed output."</span><span class="p">,</span>
-        <span class="n">default</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"Overwrite existing output in the output directory."</span><span class="p">,</span>
     <span class="p">)</span>
 
-    <span class="n">subparsers</span> <span class="o">=</span> <span class="n">parser</span><span class="o">.</span><span class="n">add_subparsers</span><span class="p">(</span><span class="n">dest</span><span class="o">=</span><span class="s2">"command"</span><span class="p">,</span> <span class="n">required</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">export_parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--verify"</span><span class="p">,</span>
+        <span class="n">action</span><span class="o">=</span><span class="s2">"store_true"</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="s2">"Verify the compressed output against the original files."</span><span class="p">,</span>
+    <span class="p">)</span>
 
-    <span class="n">parser_file</span> <span class="o">=</span> <span class="n">subparsers</span><span class="o">.</span><span class="n">add_parser</span><span class="p">(</span>
-        <span class="s2">"export-single-result"</span><span class="p">,</span>
-        <span class="n">help</span><span class="o">=</span><span class="s2">"Export a single AlphaFold3 result directory to compressed format"</span><span class="p">,</span>
+    <span class="n">export_parser</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
+        <span class="s2">"--delete"</span><span class="p">,</span>
+        <span class="n">action</span><span class="o">=</span><span class="s2">"store_true"</span><span class="p">,</span>
+        <span class="n">help</span><span class="o">=</span><span class="p">(</span>
+            <span class="s2">"Delete the original files after a successful export. "</span>
+            <span class="s2">"Note: data that is not stored in the h5 or cif is kept, such as the input JSON. If you don't need them, they can be deleted as well manually."</span>
+        <span class="p">),</span>
     <span class="p">)</span>
-    <span class="n">parser_file</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
-        <span class="s2">"input_directory"</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">"Path to AlphaFold3 result directory"</span>
-    <span class="p">)</span><span class="o">.</span><span class="n">completer</span> <span class="o">=</span> <span class="n">DirectoriesCompleter</span><span class="p">()</span>
-    <span class="n">parser_file</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
-        <span class="s2">"output_directory"</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">"Output directory path"</span>
-    <span class="p">)</span><span class="o">.</span><span class="n">completer</span> <span class="o">=</span> <span class="n">DirectoriesCompleter</span><span class="p">()</span>
 
-    <span class="n">parser_dir</span> <span class="o">=</span> <span class="n">subparsers</span><span class="o">.</span><span class="n">add_parser</span><span class="p">(</span>
-        <span class="s2">"export-ensemble-result"</span><span class="p">,</span>
-        <span class="n">help</span><span class="o">=</span><span class="s2">"Export multiseed/multisample AlphaFold3 Ensemble of results to compressed format."</span><span class="p">,</span>
-    <span class="p">)</span>
-    <span class="n">parser_dir</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
-        <span class="s2">"input_directory"</span><span class="p">,</span>
-        <span class="n">help</span><span class="o">=</span><span class="s2">"Path to parent directory containing subdirectories with AF3 results."</span><span class="p">,</span>
-    <span class="p">)</span><span class="o">.</span><span class="n">completer</span> <span class="o">=</span> <span class="n">DirectoriesCompleter</span><span class="p">()</span>
-    <span class="n">parser_dir</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
-        <span class="s2">"output_directory"</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">"Parent output directory path"</span>
-    <span class="p">)</span><span class="o">.</span><span class="n">completer</span> <span class="o">=</span> <span class="n">DirectoriesCompleter</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">parser</span>
 
-    <span class="n">parser_web</span> <span class="o">=</span> <span class="n">subparsers</span><span class="o">.</span><span class="n">add_parser</span><span class="p">(</span>
-        <span class="s2">"webserver-export"</span><span class="p">,</span>
-        <span class="n">help</span><span class="o">=</span><span class="s2">"Export AlphaFold3 server results to compressed format."</span><span class="p">,</span>
-    <span class="p">)</span>
-    <span class="n">parser_web</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
-        <span class="s2">"input_directory"</span><span class="p">,</span>
-        <span class="n">help</span><span class="o">=</span><span class="s2">"Path to parent directory containing webserver AF3 results."</span><span class="p">,</span>
-    <span class="p">)</span><span class="o">.</span><span class="n">completer</span> <span class="o">=</span> <span class="n">DirectoriesCompleter</span><span class="p">()</span>
-    <span class="n">parser_web</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
-        <span class="s2">"output_directory"</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">"Parent output directory path"</span>
-    <span class="p">)</span><span class="o">.</span><span class="n">completer</span> <span class="o">=</span> <span class="n">DirectoriesCompleter</span><span class="p">()</span>
 
-    <span class="n">parser_batch</span> <span class="o">=</span> <span class="n">subparsers</span><span class="o">.</span><span class="n">add_parser</span><span class="p">(</span>
-        <span class="s2">"batch-export"</span><span class="p">,</span>
-        <span class="n">help</span><span class="o">=</span><span class="s2">"Export multiple AlphaFold3 results to compressed format."</span><span class="p">,</span>
-    <span class="p">)</span>
-    <span class="n">parser_batch</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
-        <span class="s2">"input_directory"</span><span class="p">,</span>
-        <span class="n">help</span><span class="o">=</span><span class="s2">"Path to parent directory containing subdirectories with subdirectories of AF3 results."</span><span class="p">,</span>
-    <span class="p">)</span><span class="o">.</span><span class="n">completer</span> <span class="o">=</span> <span class="n">DirectoriesCompleter</span><span class="p">()</span>
-    <span class="n">parser_batch</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
-        <span class="s2">"output_directory"</span><span class="p">,</span> <span class="n">help</span><span class="o">=</span><span class="s2">"Parent output directory path"</span>
-    <span class="p">)</span><span class="o">.</span><span class="n">completer</span> <span class="o">=</span> <span class="n">DirectoriesCompleter</span><span class="p">()</span>
-
-    <span class="n">parser_batch</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
-        <span class="s2">"--multithreading"</span><span class="p">,</span>
-        <span class="n">action</span><span class="o">=</span><span class="n">argparse</span><span class="o">.</span><span class="n">BooleanOptionalAction</span><span class="p">,</span>
-        <span class="n">default</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
-        <span class="n">help</span><span class="o">=</span><span class="s2">"Use multithreading"</span><span class="p">,</span>
-    <span class="p">)</span>
-    <span class="n">parser_batch</span><span class="o">.</span><span class="n">add_argument</span><span class="p">(</span>
-        <span class="s2">"--max-workers"</span><span class="p">,</span>
-        <span class="nb">type</span><span class="o">=</span><span class="nb">int</span><span class="p">,</span>
-        <span class="n">default</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
-        <span class="n">help</span><span class="o">=</span><span class="s2">"Number of workers for multithreading"</span><span class="p">,</span>
-    <span class="p">)</span>
+<div class="viewcode-block" id="main">
+<a class="viewcode-back" href="../../generated/foldkit.cli.main.html#foldkit.cli.main">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">main</span><span class="p">(</span><span class="n">argv</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+    <span class="n">parser</span> <span class="o">=</span> <span class="n">build_parser</span><span class="p">()</span>
 
     <span class="n">argcomplete</span><span class="o">.</span><span class="n">autocomplete</span><span class="p">(</span><span class="n">parser</span><span class="p">)</span>
+    <span class="n">args</span> <span class="o">=</span> <span class="n">parser</span><span class="o">.</span><span class="n">parse_args</span><span class="p">(</span><span class="n">argv</span><span class="p">)</span>
 
-    <span class="n">args</span> <span class="o">=</span> <span class="n">parser</span><span class="o">.</span><span class="n">parse_args</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">args</span><span class="o">.</span><span class="n">command</span> <span class="o">==</span> <span class="s2">"export"</span><span class="p">:</span>
+        <span class="n">input_path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">input_directory</span><span class="p">)</span>
 
-    <span class="n">command_mappers</span> <span class="o">=</span> <span class="p">{</span>
-        <span class="s2">"export-single-result"</span><span class="p">:</span> <span class="n">export_single_result</span><span class="p">,</span>
-        <span class="s2">"export-ensemble-result"</span><span class="p">:</span> <span class="n">export_ensemble_result</span><span class="p">,</span>
-        <span class="s2">"batch-export"</span><span class="p">:</span> <span class="n">batch_export</span><span class="p">,</span>
-        <span class="s2">"webserver-export"</span><span class="p">:</span> <span class="n">export_webserver_result</span><span class="p">,</span>
-    <span class="p">}</span>
-    <span class="n">command</span> <span class="o">=</span> <span class="n">command_mappers</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">command</span><span class="p">)</span>
+        <span class="k">if</span> <span class="ow">not</span> <span class="p">(</span>
+            <span class="n">input_path</span><span class="o">.</span><span class="n">is_dir</span><span class="p">()</span>
+            <span class="ow">or</span> <span class="p">(</span><span class="n">input_path</span><span class="o">.</span><span class="n">is_file</span><span class="p">()</span> <span class="ow">and</span> <span class="n">input_path</span><span class="o">.</span><span class="n">suffix</span> <span class="o">==</span> <span class="s2">".zip"</span><span class="p">)</span>
+        <span class="p">):</span>
+            <span class="n">parser</span><span class="o">.</span><span class="n">error</span><span class="p">(</span><span class="sa">f</span><span class="s2">"input is not a directory or .zip file: </span><span class="si">{</span><span class="n">input_path</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span>
 
-    <span class="n">kwargs</span> <span class="o">=</span> <span class="p">{}</span>
-    <span class="k">if</span> <span class="n">args</span><span class="o">.</span><span class="n">command</span> <span class="o">==</span> <span class="s2">"batch-export"</span><span class="p">:</span>
-        <span class="n">kwargs</span><span class="p">[</span><span class="s2">"multithreading"</span><span class="p">]</span> <span class="o">=</span> <span class="n">args</span><span class="o">.</span><span class="n">multithreading</span>
-        <span class="n">kwargs</span><span class="p">[</span><span class="s2">"max_workers"</span><span class="p">]</span> <span class="o">=</span> <span class="n">args</span><span class="o">.</span><span class="n">max_workers</span>
+        <span class="n">export_result</span><span class="p">(</span>
+            <span class="n">args</span><span class="o">.</span><span class="n">input_directory</span><span class="p">,</span>
+            <span class="n">args</span><span class="o">.</span><span class="n">output_directory</span><span class="p">,</span>
+            <span class="n">overwrite</span><span class="o">=</span><span class="n">args</span><span class="o">.</span><span class="n">overwrite</span><span class="p">,</span>
+            <span class="n">verify</span><span class="o">=</span><span class="n">args</span><span class="o">.</span><span class="n">verify</span><span class="p">,</span>
+            <span class="n">delete</span><span class="o">=</span><span class="n">args</span><span class="o">.</span><span class="n">delete</span><span class="p">,</span>
+        <span class="p">)</span>
 
-    <span class="n">command</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">input_directory</span><span class="p">,</span> <span class="n">args</span><span class="o">.</span><span class="n">output_directory</span><span class="p">,</span> <span class="n">args</span><span class="o">.</span><span class="n">verbose</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+    <span class="k">return</span> <span class="mi">0</span></div>
+
+
+
+<span class="k">if</span> <span class="vm">__name__</span> <span class="o">==</span> <span class="s2">"__main__"</span><span class="p">:</span>
+    <span class="n">sys</span><span class="o">.</span><span class="n">exit</span><span class="p">(</span><span class="n">main</span><span class="p">())</span>
 </pre></div>
 
                 </article>
