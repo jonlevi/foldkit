@@ -72,11 +72,6 @@ html_theme_options = {
     "navbar_end": ["theme-switcher", "navbar-icon-links"],
     "icon_links": [
         {
-            "name": "GitHub",
-            "url": "https://github.com/jonlevi/foldkit",
-            "icon": "fa-brands fa-github",
-        },
-        {
             "name": "PyPI",
             "url": "https://pypi.org/project/foldkit/",
             "icon": "fa-custom fa-pypi",
@@ -91,5 +86,5 @@ html_sidebars = {
 }
 
 html_context = {
-    "default_mode": "auto",  # respects OS light/dark preference, like scanpy's docs
+    "default_mode": "auto",  # respects OS light/dark preference
 }
