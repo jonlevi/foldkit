@@ -419,20 +419,22 @@ class AF3Ensemble:
         j = self.chains.index(chain2)
         return self._read("chain_pair_iptm", seed, sample)[i][j]
 
-    def _pae(
+    def _pae_from_matrix(
         self,
-        seed: int,
-        sample: int,
+        pae: np.ndarray,
         chain: Optional[str] = None,
         tokens: Optional[list[int]] = None,
         agg: Callable[[np.ndarray], float] = np.mean,
     ) -> float:
+        """
+        Aggregate one (tokens x tokens) PAE matrix over a chain, a list of
+        tokens, or the whole matrix.
+        """
         if chain is not None and tokens is not None:
             raise ValueError(
                 "Cannot provide both `chain` and `tokens` at the same time."
             )
 
-        pae = self._read("pae", seed, sample)
         if chain is not None:
             residues = self._chain_residue_indices(chain)
             sub_pae = pae[
@@ -443,23 +445,62 @@ class AF3Ensemble:
         else:
             sub_pae = pae
 
-        return agg(sub_pae)
+        # ravel so aggregations like max/min work on the flattened submatrix
+        return agg(sub_pae.ravel())
 
-    def _ipae(
+    def _ipae_from_matrix(
         self,
-        seed: int,
-        sample: int,
+        pae: np.ndarray,
+        mode: str,
+        selector: tuple,
+        agg: Callable[[np.ndarray], float] = np.mean,
+    ) -> float:
+        """
+        Aggregate the two off-diagonal interface blocks of one PAE matrix.
+        """
+        sub1, sub2 = self._pairwise_submatrices(pae, mode, selector)
+        return agg(np.concatenate((sub1, sub2), axis=None))
+
+    def _pae_all(
+        self,
+        chain: Optional[str] = None,
+        tokens: Optional[list[int]] = None,
+        agg: Callable[[np.ndarray], float] = np.mean,
+    ) -> dict[str, float]:
+        """
+        pae for every member. The full pae array is read from the h5 once,
+        then each member's matrix is aggregated in memory.
+        """
+        pae_all = self.h5.get("pae")  # (S, D, T, T), decompressed once
+        return {
+            member_key(seed, sample): self._pae_from_matrix(
+                pae_all[i, j], chain=chain, tokens=tokens, agg=agg
+            )
+            for i, seed in enumerate(self.seeds)
+            for j, sample in enumerate(self.samples)
+        }
+
+    def _ipae_all(
+        self,
         chain1: Optional[str] = None,
         chain2: Optional[str] = None,
         tokens1: Optional[list[int]] = None,
         tokens2: Optional[list[int]] = None,
         agg: Callable[[np.ndarray], float] = np.mean,
-    ) -> float:
+    ) -> dict[str, float]:
+        """
+        ipae for every member. The full pae array is read from the h5 once,
+        then each member's interface is aggregated in memory.
+        """
         mode, selector = self._validate_pair_selector(chain1, chain2, tokens1, tokens2)
-        sub1, sub2 = self._pairwise_submatrices(
-            self._read("pae", seed, sample), mode, selector
-        )
-        return agg(np.concatenate((sub1, sub2), axis=None))
+        pae_all = self.h5.get("pae")  # (S, D, T, T), decompressed once
+        return {
+            member_key(seed, sample): self._ipae_from_matrix(
+                pae_all[i, j], mode, selector, agg=agg
+            )
+            for i, seed in enumerate(self.seeds)
+            for j, sample in enumerate(self.samples)
+        }
 
     def _contact_probs(
         self,
@@ -709,6 +750,9 @@ class AF3Ensemble:
         """
         Return the pae (predicted alignment error) score.
 
+        The full PAE array is decompressed from the h5 once for the whole call,
+        and held in memory while the members are aggregated.
+
         Parameters
         ----------
         chain : str, optional
@@ -736,7 +780,7 @@ class AF3Ensemble:
             If both `chain` and `tokens` are provided, or if either argument is invalid based on the data
         """
         selector = self._pick_tokens(chain, tokens, subsequence)
-        return self._get_all(self._pae, agg=agg, **selector)
+        return self._pae_all(agg=agg, **selector)
 
     def get_ensemble_pae(
         self,
@@ -748,6 +792,9 @@ class AF3Ensemble:
     ) -> float:
         """
         Return the ensemble-aggregated pae (predicted alignment error) score.
+
+        The full PAE array is decompressed from the h5 once for the whole call,
+        and held in memory while the members are aggregated.
 
         Parameters
         ----------
@@ -779,12 +826,8 @@ class AF3Ensemble:
             If both `chain` and `tokens` are provided, or if either argument is invalid based on the data
         """
         selector = self._pick_tokens(chain, tokens, subsequence)
-        return self._get_ensemble(
-            self._pae,
-            ensemble_agg=ensemble_agg,
-            agg=agg,
-            **selector,
-        )
+        values = np.array(list(self._pae_all(agg=agg, **selector).values()))
+        return ensemble_agg(values)
 
     # ------------------------------------------------------------------
     # ipae
@@ -802,6 +845,9 @@ class AF3Ensemble:
     ) -> dict[str, float]:
         """
         Return the interface pae (predicted alignment error) score.
+
+        The full PAE array is decompressed from the h5 once for the whole call,
+        and held in memory while the members are aggregated.
 
         Parameters
         ----------
@@ -831,7 +877,7 @@ class AF3Ensemble:
         selector = self._pick_pair(
             chain1, chain2, tokens1, tokens2, subsequence1, subsequence2
         )
-        return self._get_all(self._ipae, agg=agg, **selector)
+        return self._ipae_all(agg=agg, **selector)
 
     def get_ensemble_ipae(
         self,
@@ -846,6 +892,9 @@ class AF3Ensemble:
     ) -> float:
         """
         Return the ensemble aggregated interface pae (predicted alignment error) score.
+
+        The full PAE array is decompressed from the h5 once for the whole call,
+        and held in memory while the members are aggregated.
 
         Parameters
         ----------
@@ -877,12 +926,8 @@ class AF3Ensemble:
         selector = self._pick_pair(
             chain1, chain2, tokens1, tokens2, subsequence1, subsequence2
         )
-        return self._get_ensemble(
-            self._ipae,
-            ensemble_agg=ensemble_agg,
-            agg=agg,
-            **selector,
-        )
+        values = np.array(list(self._ipae_all(agg=agg, **selector).values()))
+        return ensemble_agg(values)
 
     # ------------------------------------------------------------------
     # ipsae
