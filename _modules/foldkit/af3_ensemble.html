@@ -824,20 +824,22 @@
         <span class="n">j</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">chains</span><span class="o">.</span><span class="n">index</span><span class="p">(</span><span class="n">chain2</span><span class="p">)</span>
         <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_read</span><span class="p">(</span><span class="s2">"chain_pair_iptm"</span><span class="p">,</span> <span class="n">seed</span><span class="p">,</span> <span class="n">sample</span><span class="p">)[</span><span class="n">i</span><span class="p">][</span><span class="n">j</span><span class="p">]</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_pae</span><span class="p">(</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_pae_from_matrix</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
-        <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
-        <span class="n">sample</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">pae</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
         <span class="n">chain</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">tokens</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">agg</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">,</span>
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Aggregate one (tokens x tokens) PAE matrix over a chain, a list of</span>
+<span class="sd">        tokens, or the whole matrix.</span>
+<span class="sd">        """</span>
         <span class="k">if</span> <span class="n">chain</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">tokens</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
                 <span class="s2">"Cannot provide both `chain` and `tokens` at the same time."</span>
             <span class="p">)</span>
 
-        <span class="n">pae</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_read</span><span class="p">(</span><span class="s2">"pae"</span><span class="p">,</span> <span class="n">seed</span><span class="p">,</span> <span class="n">sample</span><span class="p">)</span>
         <span class="k">if</span> <span class="n">chain</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
             <span class="n">residues</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_chain_residue_indices</span><span class="p">(</span><span class="n">chain</span><span class="p">)</span>
             <span class="n">sub_pae</span> <span class="o">=</span> <span class="n">pae</span><span class="p">[</span>
@@ -848,23 +850,62 @@
         <span class="k">else</span><span class="p">:</span>
             <span class="n">sub_pae</span> <span class="o">=</span> <span class="n">pae</span>
 
-        <span class="k">return</span> <span class="n">agg</span><span class="p">(</span><span class="n">sub_pae</span><span class="p">)</span>
+        <span class="c1"># ravel so aggregations like max/min work on the flattened submatrix</span>
+        <span class="k">return</span> <span class="n">agg</span><span class="p">(</span><span class="n">sub_pae</span><span class="o">.</span><span class="n">ravel</span><span class="p">())</span>
 
-    <span class="k">def</span><span class="w"> </span><span class="nf">_ipae</span><span class="p">(</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">_ipae_from_matrix</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
-        <span class="n">seed</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
-        <span class="n">sample</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span>
+        <span class="n">pae</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+        <span class="n">mode</span><span class="p">:</span> <span class="nb">str</span><span class="p">,</span>
+        <span class="n">selector</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">,</span>
+        <span class="n">agg</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        Aggregate the two off-diagonal interface blocks of one PAE matrix.</span>
+<span class="sd">        """</span>
+        <span class="n">sub1</span><span class="p">,</span> <span class="n">sub2</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pairwise_submatrices</span><span class="p">(</span><span class="n">pae</span><span class="p">,</span> <span class="n">mode</span><span class="p">,</span> <span class="n">selector</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">agg</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">((</span><span class="n">sub1</span><span class="p">,</span> <span class="n">sub2</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="kc">None</span><span class="p">))</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_pae_all</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
+        <span class="n">chain</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">tokens</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">agg</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">,</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        pae for every member. The full pae array is read from the h5 once,</span>
+<span class="sd">        then each member's matrix is aggregated in memory.</span>
+<span class="sd">        """</span>
+        <span class="n">pae_all</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">h5</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pae"</span><span class="p">)</span>  <span class="c1"># (S, D, T, T), decompressed once</span>
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="n">member_key</span><span class="p">(</span><span class="n">seed</span><span class="p">,</span> <span class="n">sample</span><span class="p">):</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pae_from_matrix</span><span class="p">(</span>
+                <span class="n">pae_all</span><span class="p">[</span><span class="n">i</span><span class="p">,</span> <span class="n">j</span><span class="p">],</span> <span class="n">chain</span><span class="o">=</span><span class="n">chain</span><span class="p">,</span> <span class="n">tokens</span><span class="o">=</span><span class="n">tokens</span><span class="p">,</span> <span class="n">agg</span><span class="o">=</span><span class="n">agg</span>
+            <span class="p">)</span>
+            <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">seed</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">seeds</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">j</span><span class="p">,</span> <span class="n">sample</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">samples</span><span class="p">)</span>
+        <span class="p">}</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">_ipae_all</span><span class="p">(</span>
+        <span class="bp">self</span><span class="p">,</span>
         <span class="n">chain1</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">chain2</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">str</span><span class="p">]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">tokens1</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">tokens2</span><span class="p">:</span> <span class="n">Optional</span><span class="p">[</span><span class="nb">list</span><span class="p">[</span><span class="nb">int</span><span class="p">]]</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
         <span class="n">agg</span><span class="p">:</span> <span class="n">Callable</span><span class="p">[[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">],</span> <span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">,</span>
-    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
+    <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">        </span><span class="sd">"""</span>
+<span class="sd">        ipae for every member. The full pae array is read from the h5 once,</span>
+<span class="sd">        then each member's interface is aggregated in memory.</span>
+<span class="sd">        """</span>
         <span class="n">mode</span><span class="p">,</span> <span class="n">selector</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_validate_pair_selector</span><span class="p">(</span><span class="n">chain1</span><span class="p">,</span> <span class="n">chain2</span><span class="p">,</span> <span class="n">tokens1</span><span class="p">,</span> <span class="n">tokens2</span><span class="p">)</span>
-        <span class="n">sub1</span><span class="p">,</span> <span class="n">sub2</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pairwise_submatrices</span><span class="p">(</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_read</span><span class="p">(</span><span class="s2">"pae"</span><span class="p">,</span> <span class="n">seed</span><span class="p">,</span> <span class="n">sample</span><span class="p">),</span> <span class="n">mode</span><span class="p">,</span> <span class="n">selector</span>
-        <span class="p">)</span>
-        <span class="k">return</span> <span class="n">agg</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">((</span><span class="n">sub1</span><span class="p">,</span> <span class="n">sub2</span><span class="p">),</span> <span class="n">axis</span><span class="o">=</span><span class="kc">None</span><span class="p">))</span>
+        <span class="n">pae_all</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">h5</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"pae"</span><span class="p">)</span>  <span class="c1"># (S, D, T, T), decompressed once</span>
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="n">member_key</span><span class="p">(</span><span class="n">seed</span><span class="p">,</span> <span class="n">sample</span><span class="p">):</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ipae_from_matrix</span><span class="p">(</span>
+                <span class="n">pae_all</span><span class="p">[</span><span class="n">i</span><span class="p">,</span> <span class="n">j</span><span class="p">],</span> <span class="n">mode</span><span class="p">,</span> <span class="n">selector</span><span class="p">,</span> <span class="n">agg</span><span class="o">=</span><span class="n">agg</span>
+            <span class="p">)</span>
+            <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">seed</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">seeds</span><span class="p">)</span>
+            <span class="k">for</span> <span class="n">j</span><span class="p">,</span> <span class="n">sample</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">samples</span><span class="p">)</span>
+        <span class="p">}</span>
 
     <span class="k">def</span><span class="w"> </span><span class="nf">_contact_probs</span><span class="p">(</span>
         <span class="bp">self</span><span class="p">,</span>
@@ -1128,6 +1169,9 @@
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Return the pae (predicted alignment error) score.</span>
 
+<span class="sd">        The full PAE array is decompressed from the h5 once for the whole call,</span>
+<span class="sd">        and held in memory while the members are aggregated.</span>
+
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
 <span class="sd">        chain : str, optional</span>
@@ -1155,7 +1199,7 @@
 <span class="sd">            If both `chain` and `tokens` are provided, or if either argument is invalid based on the data</span>
 <span class="sd">        """</span>
         <span class="n">selector</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pick_tokens</span><span class="p">(</span><span class="n">chain</span><span class="p">,</span> <span class="n">tokens</span><span class="p">,</span> <span class="n">subsequence</span><span class="p">)</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_all</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_pae</span><span class="p">,</span> <span class="n">agg</span><span class="o">=</span><span class="n">agg</span><span class="p">,</span> <span class="o">**</span><span class="n">selector</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pae_all</span><span class="p">(</span><span class="n">agg</span><span class="o">=</span><span class="n">agg</span><span class="p">,</span> <span class="o">**</span><span class="n">selector</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="AF3Ensemble.get_ensemble_pae">
@@ -1170,6 +1214,9 @@
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Return the ensemble-aggregated pae (predicted alignment error) score.</span>
+
+<span class="sd">        The full PAE array is decompressed from the h5 once for the whole call,</span>
+<span class="sd">        and held in memory while the members are aggregated.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1201,12 +1248,8 @@
 <span class="sd">            If both `chain` and `tokens` are provided, or if either argument is invalid based on the data</span>
 <span class="sd">        """</span>
         <span class="n">selector</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pick_tokens</span><span class="p">(</span><span class="n">chain</span><span class="p">,</span> <span class="n">tokens</span><span class="p">,</span> <span class="n">subsequence</span><span class="p">)</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_ensemble</span><span class="p">(</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_pae</span><span class="p">,</span>
-            <span class="n">ensemble_agg</span><span class="o">=</span><span class="n">ensemble_agg</span><span class="p">,</span>
-            <span class="n">agg</span><span class="o">=</span><span class="n">agg</span><span class="p">,</span>
-            <span class="o">**</span><span class="n">selector</span><span class="p">,</span>
-        <span class="p">)</span></div>
+        <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_pae_all</span><span class="p">(</span><span class="n">agg</span><span class="o">=</span><span class="n">agg</span><span class="p">,</span> <span class="o">**</span><span class="n">selector</span><span class="p">)</span><span class="o">.</span><span class="n">values</span><span class="p">()))</span>
+        <span class="k">return</span> <span class="n">ensemble_agg</span><span class="p">(</span><span class="n">values</span><span class="p">)</span></div>
 
 
     <span class="c1"># ------------------------------------------------------------------</span>
@@ -1227,6 +1270,9 @@
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Return the interface pae (predicted alignment error) score.</span>
+
+<span class="sd">        The full PAE array is decompressed from the h5 once for the whole call,</span>
+<span class="sd">        and held in memory while the members are aggregated.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1256,7 +1302,7 @@
         <span class="n">selector</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pick_pair</span><span class="p">(</span>
             <span class="n">chain1</span><span class="p">,</span> <span class="n">chain2</span><span class="p">,</span> <span class="n">tokens1</span><span class="p">,</span> <span class="n">tokens2</span><span class="p">,</span> <span class="n">subsequence1</span><span class="p">,</span> <span class="n">subsequence2</span>
         <span class="p">)</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_all</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_ipae</span><span class="p">,</span> <span class="n">agg</span><span class="o">=</span><span class="n">agg</span><span class="p">,</span> <span class="o">**</span><span class="n">selector</span><span class="p">)</span></div>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_ipae_all</span><span class="p">(</span><span class="n">agg</span><span class="o">=</span><span class="n">agg</span><span class="p">,</span> <span class="o">**</span><span class="n">selector</span><span class="p">)</span></div>
 
 
 <div class="viewcode-block" id="AF3Ensemble.get_ensemble_ipae">
@@ -1274,6 +1320,9 @@
     <span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span><span class="p">:</span>
 <span class="w">        </span><span class="sd">"""</span>
 <span class="sd">        Return the ensemble aggregated interface pae (predicted alignment error) score.</span>
+
+<span class="sd">        The full PAE array is decompressed from the h5 once for the whole call,</span>
+<span class="sd">        and held in memory while the members are aggregated.</span>
 
 <span class="sd">        Parameters</span>
 <span class="sd">        ----------</span>
@@ -1305,12 +1354,8 @@
         <span class="n">selector</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_pick_pair</span><span class="p">(</span>
             <span class="n">chain1</span><span class="p">,</span> <span class="n">chain2</span><span class="p">,</span> <span class="n">tokens1</span><span class="p">,</span> <span class="n">tokens2</span><span class="p">,</span> <span class="n">subsequence1</span><span class="p">,</span> <span class="n">subsequence2</span>
         <span class="p">)</span>
-        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_ensemble</span><span class="p">(</span>
-            <span class="bp">self</span><span class="o">.</span><span class="n">_ipae</span><span class="p">,</span>
-            <span class="n">ensemble_agg</span><span class="o">=</span><span class="n">ensemble_agg</span><span class="p">,</span>
-            <span class="n">agg</span><span class="o">=</span><span class="n">agg</span><span class="p">,</span>
-            <span class="o">**</span><span class="n">selector</span><span class="p">,</span>
-        <span class="p">)</span></div>
+        <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">(</span><span class="nb">list</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">_ipae_all</span><span class="p">(</span><span class="n">agg</span><span class="o">=</span><span class="n">agg</span><span class="p">,</span> <span class="o">**</span><span class="n">selector</span><span class="p">)</span><span class="o">.</span><span class="n">values</span><span class="p">()))</span>
+        <span class="k">return</span> <span class="n">ensemble_agg</span><span class="p">(</span><span class="n">values</span><span class="p">)</span></div>
 
 
     <span class="c1"># ------------------------------------------------------------------</span>
