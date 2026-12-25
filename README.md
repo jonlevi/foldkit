@@ -16,6 +16,10 @@ FoldKit provides:
 
 foldkit is particularly useful for large protein–protein and protein–peptide modelling campaigns where hundreds or thousands of AF3 predictions need to be stored and analyzed.
 
+| Scale | Raw AF3 output | zstd compressed | FoldKit exported |
+|---|---:|---:|---:|
+| 5,500 complexes × 4 seeds × 5 samples | ~1,100 GB | ~160 GB | ~50 GB |
+
 Full documentation: <https://jonlevi.github.io/foldkit/index.html>
 
 ## Installation
