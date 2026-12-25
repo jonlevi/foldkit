@@ -79,7 +79,7 @@ foldkit export -i tutorial_example/ensemble_result -o tutorial_example/ensemble_
 
 > **Warning:** `--delete` removes the original result files. Use it together with `--verify`, and avoid it on the first run over a new dataset.
 
-To export many results in parallel, run `foldkit export` once per result directory from a Slurm job array, GNU `parallel`, or a shell loop. The tutorial includes a Slurm example.
+To export many results in parallel, run `foldkit export` once per result directory from a Slurm job array, GNU `parallel`, or a shell loop. The [tutorial](https://jonlevi.github.io/foldkit/tutorial_cli.html) includes a Slurm example.
 
 ## Python API
 
@@ -163,7 +163,7 @@ np.float32(94.70572)
 np.float32(2.671077)
 >>> result_obj.get_ensemble_ipae(chain1="A", subsequence1="CAMRGDSSYKLIF",chain2="P",subsequence2="GPD")
 np.float32(2.3644872)
-
+```
 A subsequence must occur **exactly once** in its chain. If it occurs more than once, foldkit raises a `ValueError` that explains how to continue.
 
 ### Use a repeated subsequence
@@ -253,3 +253,5 @@ python -m build
 twine check dist/*
 twine upload dist/* -u __token__ -p <API TOKEN>
 ```
+## Manuscript
+Source code for the manuscript LATEX can be found in `manuscript/`
