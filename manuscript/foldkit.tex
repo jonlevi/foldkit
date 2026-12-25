@@ -1,0 +1,150 @@
+\documentclass[aps,prx,twocolumn,floats,nofootinbib,11pt,tightenlines,superscriptaddress]{revtex4-2}
+
+\usepackage{etoolbox}
+\setcitestyle{close}
+\usepackage{newtxtext,newtxmath}
+\usepackage{mathtools}
+\usepackage{wrapfig}
+\usepackage{siunitx}
+\usepackage{enumerate}
+\usepackage{float}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\graphicspath{{images/}}
+\usepackage{color}
+\usepackage{listings}
+\usepackage[pdfstartview=FitH,
+breaklinks=true,
+bookmarksopen=false,
+bookmarksnumbered=true,
+colorlinks=true,
+linkcolor=black,
+citecolor=blue,
+urlcolor=black,
+pdftitle={FoldKit},
+pdfauthor={Jonathan Levine},
+pdfsubject={}
+]{hyperref}
+
+\newcommand{\B}{\boldsymbol}
+\newcommand{\ud}{\mathrm{d}}
+\newcommand{\<}{\langle}
+\renewcommand{\>}{\rangle}
+
+\def\(({\left(}
+\def\)){\right)}
+\def\[[{\left[}
+\def\]]{\right]}
+
+\begin{document}
+	
+	\title{FoldKit: A Python library for efficient storage and retrieval of co-folding predictions}
+	
+	\author{Jonathan A. Levine}
+	\email{Correspondence: levinej4@mskcc.org}
+	\affiliation{Tri-Institutional Program in Computational Biology and Medicine, Weill Cornell Medicine, New York, NY USA}
+	\affiliation{Laboratory of Lymphocyte Dynamics, Rockefeller University, New York, NY USA}
+	\affiliation{The Halvorsen Center for Computational Oncology, Department of Epidemiology and Biostatistics, Memorial Sloan Kettering Cancer Center, New York, NY USA}
+	\author{Matthew Shabet}
+	\affiliation{Tri-Institutional Program in Computational Biology and Medicine, Weill Cornell Medicine, New York, NY USA}
+	\affiliation{The Halvorsen Center for Computational Oncology, Department of Epidemiology and Biostatistics, Memorial Sloan Kettering Cancer Center, New York, NY USA}
+	\author{Melissa Pathil}
+	\affiliation{The Halvorsen Center for Computational Oncology, Department of Epidemiology and Biostatistics, Memorial Sloan Kettering Cancer Center, New York, NY USA}
+	\affiliation{Computational and Systems Biology Program, Sloan Kettering Institute, Memorial Sloan Kettering Cancer Center, New York, NY, USA}
+	\affiliation{Physiology, Biophysics \& Systems Biology, Weill Cornell Medicine, Weill Cornell Medical College, New York, NY USA}
+	\author{Samuel Nitz}
+	\affiliation{Tri-Institutional Program in Computational Biology and Medicine, Weill Cornell Medicine, New York, NY USA}
+	\affiliation{Laboratory of Host-Pathogen Biology, The Rockefeller University, New York, NY 10065, USA}
+	\author{Olga Lyudovyk}
+	\affiliation{The Halvorsen Center for Computational Oncology, Department of Epidemiology and Biostatistics, Memorial Sloan Kettering Cancer Center, New York, NY USA}
+	\author{Benjamin D. Greenbaum}
+	\affiliation{The Halvorsen Center for Computational Oncology, Department of Epidemiology and Biostatistics, Memorial Sloan Kettering Cancer Center, New York, NY USA}
+	\affiliation{Physiology, Biophysics \& Systems Biology, Weill Cornell Medicine, Weill Cornell Medical College, New York, NY USA}
+	\affiliation{The Olayan Center for Cancer Vaccines, Memorial Sloan Kettering Cancer Center, New York, NY USA}
+	
+	\def\thefootnote{\arabic{footnote}}
+	
+	
+	
+	\begin{abstract}
+		
+		
+		\subsection*{Motivation}
+		
+		AlphaFold 3 (AF3) facilitates structure prediction of biomolecular complexes through co-folding multiple interacting molecules, making it increasingly useful for \textit{de novo} protein design and for large-scale studies of protein--protein interactions. However, large-scale AF3 pipelines can produce substantial volumes of output data, particularly when ensembles containing multiple random seeds and diffusion samples are generated for each input complex.  FoldKit provides efficient storage and extraction of AlphaFold 3 co-folding predictions.
+		\subsection*{Results}
+		We introduce FoldKit, a Python package for efficient storage and analysis of large-scale AF3 co-folding results. FoldKit converts raw AF3 outputs into a compact, structured representation while preserving the metadata needed for downstream analysis. The FoldKit Python library provides convenient programmatic access to global, single chain, and interface confidence metrics such as pLDDT, pTM, ipTM, ipAE, and ipSAE, as well as an ensemble-level interface for accessing and aggregating these metrics for a single input across multiple seeds and samples. We benchmark FoldKit on three types of AF3 co-folding datasets: (i) a protein design campaign with 2 chains per input, (ii) a TCR-pMHC dataset with 4 chains per input, and (iii) a pooled-AF3 protein--protein interaction dataset with up to 22 chains per input. We find that exporting data with the FoldKit CLI reduces storage requirements by approximately 35--40-fold compared to native AF3 outputs, providing greater space savings than off-the-shelf compression using zstd (15--20-fold).  The FoldKit python API also provides quicker access to interchain confidence metrics, taking only ~0.5 seconds on average to compute an average ipAE compared to ~4 seconds for the raw or zstd compressed output. By reducing storage requirements and facilitating fast programmatic access to relevant outputs, FoldKit facilitates large-scale computational studies of biomolecular interactions. 
+		\subsection*{Availability and implementation}
+		FoldKit is available from PyPI and can be installed using pip, and the code is available at  \url{https://github.com/jonlevi/foldkit}. Complete documentation can be found at  \url{https://jonlevi.github.io/foldkit/}. 
+		
+	\end{abstract}
+	
+	\maketitle
+	
+	\section*{INTRODUCTION}
+	In recent years, co-folding has become an increasingly popular approach for a variety of tasks in computational biology. Multiple molecules are folded together using a structure prediction model, such as AlphaFold 3 (AF3)~\cite{Abramson2024-yu}, and the resulting structures and confidence metrics can then be used to assess putative interactions between the input molecules, which are represented as separate chains within a single complex. Co-folding has become an important component of \textit{de novo} binder design pipelines, where predictions of a designed protein sequence in complex with its target can effectively prioritize candidates prior to validation, increasing the experimental success rate~\cite{Bennett2023-vg,Watson2023-zt,Overath2025-yc,Cotet2025-fv,Pacesa2025-ol,Chow2026-ie,litefold2026litemol1}. These methods have been subsequently adapted to study the binding of larger, native protein complexes, such as antibodies~\cite{Abramson2024-yu,Yin,yin2026benchmarking} or T cell receptors (TCRs)~\cite{lyudovyk2026ensembles,woods2026general,yin2026benchmarking,Richardson2026-xe}, or for more general protein--protein interaction predictions~\cite{humphreys2021computed,bryant2022improved,burke2023towards,guzman2024alphacrv,genz2025assessing,pei2026structural}. More recently, a ``pooled'' version of AlphaFold3-based co-folding was developed, where as many as 25 proteins are folded together at once, allowing numerous potential pairwise interactions to be screened simultaneously in one prediction~\cite{todor2026predicting}. \\
+	
+	\begin{figure*}[t!]
+		\includegraphics[width=.9\textwidth]{fig1}
+		\caption{{\bf The FoldKit package and its performance.} (A) FoldKit processes AlphaFold 3 results from the AlphaFold 3 Server or from a local installation. The command-line interface (CLI) exports the residue-level confidence arrays to an HDF5 file using precision-bounded compression, and the model structures to zstd-compressed files. Right: The Python API (application programming interface) loads these exported results directly and provides access to metrics for single chains, subchains, chain pairs, individual predictions, and ensembles across seeds and samples. Code required to extract the interchain predicted aligned error (ipAE) between chains ``A'' and ``B'' from raw AlphaFold 3 output (top) and with FoldKit (bottom). The raw workflow parses the confidence JSON, identifies the token indices of each chain, extracts the two off-diagonal blocks of the PAE matrix, and aggregates the resulting values. FoldKit returns the same quantity in a single call. (B) Storage size for raw AF3 output, zstd-compressed output, and FoldKit output across the three benchmark datasets. (C) Time to compute the ensemble-averaged ipAE between two chains, as shown in A, for each of the input complexes (N=5505) in the Lyudovyk et al. TCR-pMHC dataset.}
+		\label{fig:main}
+	\end{figure*}
+	
+	
+	These methods utilize a variety of outputs from the AlphaFold pipeline, including the predicted local distance difference test (pLDDT), the predicted alignment error (PAE), and the predicted template-modeling score (pTM). Usually the most informative metrics for binding are computed by aggregating and/or transforming these confidence values over the interchain interfaces (in the typical notation they get prefixed with an ``i''), like ipAE, ipTM, or ipSAE~\cite{dunbrack2025res}. \\
+	
+	\indent Confidence values are output by the AlphaFold 3 pipeline or the AlphaFold 3 Server in large JSON (JavaScript Object Notation) files alongside the predicted structure file. JSON is a text-based format for storing structured data, in which numerical values and other objects are represented as human-readable text. While these JSON files contain all of the information needed for downstream analyses, their storage format leads to two major pain points for scientists:
+	\begin{enumerate}
+		\item Extracting specific interchain or subchain metrics can require substantial parsing and custom code, particularly when analyzing many predictions or heterogeneous input complexes.
+		
+		\item The data is stored inefficiently and the storage needed for directories of co-folding results for large datasets can become prohibitively expensive.
+	\end{enumerate}
+	
+	
+	To solve these issues, we developed \textbf{FoldKit}.
+	
+	\section*{FoldKit}
+	
+	\indent The FoldKit CLI (command-line interface) enables the export of raw AF3 JSON files into a compressed, structured representation using HDF5 files for the confidence metrics and zstd-compressed files for the model structures, and provides built-in integration between the exported data and the Python API layer for accessing ensembles and individual results.\\
+	
+	\indent The FoldKit Python API (application programming interface) provides a convenient interface for loading AF3 co-folding results generated either through the AlphaFold 3 Server or local installations, and for extracting and aggregating confidence metrics from the results (Fig.~\ref{fig:main}A). The library allows for customization of features, including user-defined aggregation functions, extraction of specific chain/interchain data, and extraction of data for partial chain subsequences.  Fig.~\ref{fig:main}B illustrates this directly, comparing the code required to extract the interchain predicted aligned error (ipAE) between two chains from a raw AF3 output directory against the equivalent FoldKit call. Subsequences can also be selected by sequence rather than by index. Each metric is available both per member (\texttt{get\_all\_<metric>}) and aggregated over the ensemble (\texttt{get\_ensemble\_<metric>}).
+	
+
+	\subsection*{Storage at AF3's reported precision}
+	AF3 confidence arrays at are output at fixed precision: the residue-by-residue PAE matrix to one decimal place, and the per-atom pLDDT and per-residue contact probabilities to two decimal places. FoldKit stores these arrays with the SZ error-bounded encoder~\cite{liang2018error,tao2017significantly}, applied through the HDF5 SZ filter, with absolute error bounds of 0.0499 for PAE and 0.00499 for pLDDT and contact probabilities. The stored values in the h5 array differ from the original AF3 values by less than half a quantum, and thus when the API rounds the values they are identical to the original AF3 output. Other quantities like pTM, ipTM, and ranking scores are stored as written, and the predicted .cif structure files are compressed with zstd, which is lossless.
+	
+	\section*{Benchmarking FoldKit Compression on Public Data}
+	To evaluate the utility of FoldKit on real-world data, we compared FoldKit compression to zstd compression on three AF3 co-folding datasets spanning a range of input sizes, ensemble sizes, and numbers of input chains:
+	
+	\begin{enumerate}[(i)]
+		\item the Overath et al. data~\cite{Overath2025-yc,overath_2025_15722219} with $\approx 3700$ input complexes consisting of binder-target pairs, each run with 1 AF3 seed and 3 AF3 samples ($N_{Ensemble}=3$),
+		\item the Lyudovyk et al.~\cite{lyudovyk2026ensembles} data, comprising $\approx 5500$ TCR-pMHC complexes with 4 chains each (TCR$\alpha$, TCR$\beta$, MHC, peptide), each run with 4 AF3 seeds and 5 AF3 samples ($N_{Ensemble}=20$),
+		\item the Todor et al. data sampled from~\cite{todor2026predicting,todor_2025_15499631}, containing $\approx 2100$ pooled complexes with the number of proteins (i.e. chains) per complex normally distributed over the range 4--22 ($\mu=12.8$, $\sigma=2.6$), run on the AlphaFold 3 Server with 1 seed and 5 samples ($N_{Ensemble}=5$).
+	\end{enumerate}
+	
+	Across all three datasets, exporting AF3 results with FoldKit substantially reduced storage requirements (Fig.~\ref{fig:main}C), outperforming the standard compression algorithm zstd. For each dataset, both raw AF3 and FoldKit storage requirements increased approximately linearly with the number of input complexes, as expected when storing an increasing number of independent results. However, the FoldKit outputs exhibited substantially shallower scaling, resulting in progressively larger storage savings as the number of complexes increased. We next examined the runtime cost of extracting interchain confidence metrics in our TCR-pMHC dataset. We calculated the time to extract the average iPAE between the TCR$\beta$ chain (B) and the peptide chain (P), averaged over the ensemble, across the $\approx 5$ thousand inputs (Fig.~\ref{fig:main}D). FoldKit took an average of 0.43 seconds per input complex, approximately 10 times faster than parsing the raw AF3 JSON (4.25 seconds) or parsing the zstd compressed JSON (4.41 seconds). Thus FoldKit provides both reduced storage of co-folding results, as well as faster access to the key metrics used in downstream pipelines. 
+	
+	\section*{DISCUSSION}
+	FoldKit addresses a practical bottleneck in large-scale AF3 co-folding studies. As co-folding is increasingly applied to protein design, TCR-pMHC or antibody specificity prediction, and large pooled interaction screens, the raw JSON outputs from AF3 quickly become unwieldy, both in terms of storage footprint and the effort required to extract relevant confidence metrics. By leveraging the precision of AF3 outputs, FoldKit reduces storage costs by roughly an order of magnitude while preserving direct programmatic access to per-residue and per-interface confidence metrics, individual predictions, and ensembles across seeds and samples.
+	
+	There are thus 3 main benefits of FoldKit compared to standard compression algorithms like zstd:
+	\begin{enumerate}
+	\item \underline{Greater compression}: the full dataset from Todor et al. was 60\,GB with FoldKit compared to 117\,GB with zstd alone.
+	\item \underline{Easier access}: the FoldKit python API abstracts away the complexities of parsing the large JSONs and allows for easy access and aggregation of all underlying metrics.
+    \item \underline{Faster extraction}: the FoldKit python API took $\sim$90\% less time to extract iPAE than the JSON based workflows.
+	\end{enumerate}
+	Compression with zstd is a natural comparison, because it is lossless and requires no conversion. However, since AF3 writes each confidence value as text at a fixed number of decimal places, the actual information content of a result is smaller than its JSON encoding. For example, a single value such as the float 12.3 is stored in the raw JSON as text as approximately four bytes (1, 2, ., 3), and zstd keeps the same text stored as digit characters, but compresses the raw stream of bytes.  Instea of keeping the original encoding, FoldKit stores that information in typed arrays at the reported precision, and reads it back at the same precision. \\
+	
+	\indent There are several limitations and directions for future work. First, FoldKit currently only supports AF3 outputs (both local and server-based runs); extending support to other co-folding tools would broaden its utility as the co-folding ecosystem diversifies. Second, our benchmarks were conducted on three datasets spanning binder design, TCR-pMHC, and pooled interaction prediction; testing on additional dataset types, including complexes with non-protein chains (e.g., nucleic acids~\cite{meng2026precise} or ligands~\cite{vskrinjar2026evaluating}), would help characterize how well FoldKit's compression generalizes beyond protein-only inputs. Finally, while FoldKit focuses on efficient storage and retrieval, natural extensions include tighter integration with downstream modeling and visualization tools, allowing FoldKit exports to be used directly as inputs to classifiers or structural analysis pipelines without additional conversion steps.
+	
+	Overall, FoldKit provides a lightweight, general-purpose solution to a storage and accessibility problem that will only grow as co-folding is applied more broadly across structural biology.
+	
+	
+	\section*{References}
+	\def\bibsection{}
+	\bibliographystyle{naturemag}
+	\bibliography{library}
+	
+	\end{document}
