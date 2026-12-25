@@ -4,6 +4,7 @@ foldkit is a Python toolkit for storing and analysing AlphaFold3 (AF3) co-foldin
 
 ## Citation
 If you use foldkit, please cite our work: 
+
 Levine, Jonathan A., et al. "FoldKit: A Python library for efficient storage and retrieval of co-folding predictions." arXiv preprint arXiv:2608.28788 (2026).
 <https://arxiv.org/abs/2608.28788>
 
