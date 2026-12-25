@@ -67,7 +67,7 @@ html_theme_options = {
     "github_url": "https://github.com/jonlevi/foldkit",
     "show_prev_next": False,
     "navigation_with_keys": True,
-    "show_nav_level": 2,
+    "show_nav_level": 3,
     "collapse_navigation": True,
     "navbar_align": "left",
     "navbar_end": ["theme-switcher", "navbar-icon-links"],
