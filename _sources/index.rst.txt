@@ -48,17 +48,16 @@ dramatically without losing any of the underlying data:
  
 .. list-table::
    :header-rows: 1
-   :widths: 40 30 30
+   :widths: 40 30 30 30
  
    * - Scale
      - Raw AF3 output
+     - zstd compressed
      - FoldKit exported
-   * - One 4-chain complex
-     - ~7.8 MB
-     - ~1.9 MB
-   * - 1,000 complexes × 4 seeds × 5 samples
-     - ~157 GB
-     - ~38 GB
+   * - 5,500 complexes × 4 seeds × 5 samples
+     - ~1100 GB
+     - ~160 GB
+     - ~50 GB
  
 Quick example
 -------------

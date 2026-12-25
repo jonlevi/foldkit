@@ -422,24 +422,23 @@ ipSAE — for both single predictions and multi-seed, multi-sample ensembles.</p
 dramatically without losing any of the underlying data:</p>
 <div class="pst-scrollable-table-container"><table class="table">
 <colgroup>
-<col style="width: 40.0%" />
-<col style="width: 30.0%" />
-<col style="width: 30.0%" />
+<col style="width: 30.8%" />
+<col style="width: 23.1%" />
+<col style="width: 23.1%" />
+<col style="width: 23.1%" />
 </colgroup>
 <thead>
 <tr class="row-odd"><th class="head"><p>Scale</p></th>
 <th class="head"><p>Raw AF3 output</p></th>
+<th class="head"><p>zstd compressed</p></th>
 <th class="head"><p>FoldKit exported</p></th>
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>One 4-chain complex</p></td>
-<td><p>~7.8 MB</p></td>
-<td><p>~1.9 MB</p></td>
-</tr>
-<tr class="row-odd"><td><p>1,000 complexes × 4 seeds × 5 samples</p></td>
-<td><p>~157 GB</p></td>
-<td><p>~38 GB</p></td>
+<tr class="row-even"><td><p>5,500 complexes × 4 seeds × 5 samples</p></td>
+<td><p>~1100 GB</p></td>
+<td><p>~160 GB</p></td>
+<td><p>~50 GB</p></td>
 </tr>
 </tbody>
 </table>
