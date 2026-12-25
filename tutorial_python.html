@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="./" data-theme="auto">
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Python API Tutorial &#8212; FoldKit</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "auto";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "auto";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=720ed60b" />
+    <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="_static/sphinx-design.min.css?v=6a604523" />
+    <link rel="stylesheet" type="text/css" href="_static/custom.css?v=741d8101" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+
+    <script src="_static/documentation_options.js?v=92734c54"></script>
+    <script src="_static/doctools.js?v=9bcbadda"></script>
+    <script src="_static/sphinx_highlight.js?v=dc90522c"></script>
+    <script src="_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="_static/copybutton.js?v=f281be69"></script>
+    <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'tutorial_python';</script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="API Reference" href="api.html" />
+    <link rel="prev" title="CLI tutorial" href="tutorial_cli.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="2.0.1" />
+  
+    
+    <script src="_static/searchtools.js"></script>
+    <script src="_static/language_data.js"></script>
+    <script src="searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="auto">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class=" navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="index.html">
+  
+  
+  
+  
+  
+  
+    <p class="title logo__title">FoldKit</p>
+  
+</a></div>
+    
+  </div>
+  
+  <div class=" navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="installation.html">
+    Installation
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="tutorial.html">
+    Tutorial
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="api.html">
+    API Reference
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/jonlevi/foldkit" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://pypi.org/project/foldkit/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-custom fa-lg" data-prefix="fa-custom" data-icon="pypi" aria-hidden="true"></i><span class="visually-hidden">PyPI</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="installation.html">
+    Installation
+  </a>
+</li>
+
+
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="tutorial.html">
+    Tutorial
+  </a>
+</li>
+
+
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="api.html">
+    API Reference
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/jonlevi/foldkit" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-square-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://pypi.org/project/foldkit/" title="PyPI" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-custom fa-lg" data-prefix="fa-custom" data-icon="pypi" aria-hidden="true"></i><span class="visually-hidden">PyPI</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item">
+
+<nav class="bd-docs-nav bd-links"
+     aria-label="Section Navigation">
+  <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
+  <div class="bd-toc-item navbar-nav"><ul class="current nav bd-sidenav">
+<li class="toctree-l1"><a class="reference internal" href="tutorial_cli.html">CLI tutorial</a></li>
+
+<li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Python API Tutorial</a></li>
+</ul>
+</div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="tutorial.html" class="nav-link">Tutorial</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Python API Tutorial</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section id="python-api-tutorial">
+<h1>Python API Tutorial<a class="headerlink" href="#python-api-tutorial" title="Link to this heading">#</a></h1>
+<p>This tutorial covers basic usage of FoldKit’s <strong>Python API</strong> for analyzing and extracting exported results
+them.</p>
+<section id="load-an-exported-result">
+<h2>Load an exported result<a class="headerlink" href="#load-an-exported-result" title="Link to this heading">#</a></h2>
+<p>Export your results with the CLI first, as shown above. The example TCR
+complex has four chains, <code class="docutils literal notranslate"><span class="pre">A</span></code> (TCR alpha), <code class="docutils literal notranslate"><span class="pre">B</span></code> (TCR beta), <code class="docutils literal notranslate"><span class="pre">M</span></code> (MHC
+alpha) and <code class="docutils literal notranslate"><span class="pre">P</span></code> (peptide). Its exported result is in
+<code class="docutils literal notranslate"><span class="pre">tutorial_example/ensemble_result_h5</span></code>.</p>
+<div class="highlight-pycon notranslate"><div class="highlight"><pre><span></span><span class="go">import foldkit</span>
+
+<span class="go">result_obj = foldkit.load("tutorial_example/ensemble_result_h5")</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">foldkit.load</span></code> reads <code class="docutils literal notranslate"><span class="pre">{job_name}.h5</span></code> and the <code class="docutils literal notranslate"><span class="pre">*_model.cif.zst</span></code> files in
+the same directory. If the directory contains more than one <code class="docutils literal notranslate"><span class="pre">.h5</span></code> file, pass
+<code class="docutils literal notranslate"><span class="pre">job_name=</span></code>.</p>
+<p>Each metric has two methods:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">get_all_&lt;metric&gt;</span></code>: one value per ensemble member (seed/sample pair)</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">get_ensemble_&lt;metric&gt;</span></code>: one value aggregated across all members</p></li>
+</ul>
+</section>
+<section id="inspecting-the-ensemble">
+<h2>Inspecting the ensemble<a class="headerlink" href="#inspecting-the-ensemble" title="Link to this heading">#</a></h2>
+<div class="highlight-pycon notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">chains</span>
+<span class="go">['A', 'B', 'M', 'P']</span>
+
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">members</span>  <span class="c1"># (seed, sample) pairs</span>
+<span class="go">[(1, 0), (1, 1), (1, 2), (1, 3), ...]</span>
+
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">get_top_ranked_member</span><span class="p">()</span>
+<span class="go">(1, 0)</span>
+
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">af3_ranking_scores</span>  <span class="c1"># ranking score of every member</span>
+<span class="go">{'seed-1_sample-0': np.float64(0.8945341059820476),</span>
+<span class="go"> 'seed-1_sample-1': np.float64(0.8887886611031466), ...}</span>
+</pre></div>
+</div>
+<p>Computing metrics:</p>
+<div class="highlight-pycon notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">get_all_ptm</span><span class="p">()</span>  <span class="c1"># global pTM for each member</span>
+<span class="go">{'seed-1_sample-0': np.float32(0.81), 'seed-1_sample-1': np.float32(0.8), ...}</span>
+
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">get_all_plddt</span><span class="p">(</span><span class="s2">"P"</span><span class="p">)</span>  <span class="c1"># mean pLDDT over chain P, per member</span>
+<span class="go">{'seed-1_sample-0': np.float32(95.34653),</span>
+<span class="go"> 'seed-1_sample-1': np.float32(95.32768), ...}</span>
+
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">get_ensemble_plddt</span><span class="p">(</span><span class="s2">"P"</span><span class="p">)</span>  <span class="c1"># mean across members</span>
+<span class="go">np.float32(95.310776)</span>
+
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">get_ensemble_plddt</span><span class="p">(</span><span class="s2">"P"</span><span class="p">,</span> <span class="n">ensemble_agg</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">)</span>  <span class="c1"># max across members</span>
+<span class="go">np.float32(95.4584)</span>
+
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">get_ensemble_ipae</span><span class="p">(</span><span class="n">chain1</span><span class="o">=</span><span class="s2">"B"</span><span class="p">,</span> <span class="n">chain2</span><span class="o">=</span><span class="s2">"P"</span><span class="p">,</span> <span class="n">agg</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">min</span><span class="p">,</span> <span class="n">ensemble_agg</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">)</span>
+<span class="go">np.float32(1.4)</span>
+
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">get_ensemble_ipsae</span><span class="p">(</span><span class="n">chain1</span><span class="o">=</span><span class="s2">"B"</span><span class="p">,</span> <span class="n">chain2</span><span class="o">=</span><span class="s2">"P"</span><span class="p">,</span> <span class="n">ensemble_agg</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">)</span>
+<span class="go">np.float64(0.3052008280575055)</span>
+</pre></div>
+</div>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p><code class="docutils literal notranslate"><span class="pre">ipsae</span></code> follows the definition from
+<a class="reference external" href="https://github.com/DunbrackLab/IPSAE">IPSAE</a>.</p>
+</div>
+</section>
+<section id="choosing-aggregations">
+<h2>Choosing aggregations<a class="headerlink" href="#choosing-aggregations" title="Link to this heading">#</a></h2>
+<p>Two different aggregation functions control how values are collapsed:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">agg</span></code>: aggregates the values <em>within</em> one member, for example the entries
+of the B–P interface PAE block.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">ensemble_agg</span></code>: aggregates <em>across</em> ensemble members (seeds and
+samples).</p></li>
+</ul>
+<p>Both default to the mean. For example, this takes the maximum PAE entry within
+each member’s B-P submatrix, then averages over the ensemble:</p>
+<div class="highlight-pycon notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">get_ensemble_ipae</span><span class="p">(</span><span class="n">chain1</span><span class="o">=</span><span class="s2">"B"</span><span class="p">,</span> <span class="n">chain2</span><span class="o">=</span><span class="s2">"P"</span><span class="p">,</span> <span class="n">agg</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">max</span><span class="p">)</span>
+</pre></div>
+</div>
+</section>
+<section id="restricting-metrics-to-a-subsequence">
+<h2>Restricting metrics to a subsequence<a class="headerlink" href="#restricting-metrics-to-a-subsequence" title="Link to this heading">#</a></h2>
+<p>Residue-level metrics (<code class="docutils literal notranslate"><span class="pre">plddt</span></code>, <code class="docutils literal notranslate"><span class="pre">pae</span></code>, <code class="docutils literal notranslate"><span class="pre">ipae</span></code>, <code class="docutils literal notranslate"><span class="pre">contact_probs</span></code>) can be
+restricted to a subsequence of a chain, like the CDR3 of the alpha chain for example:</p>
+<div class="highlight-pycon notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">get_ensemble_plddt</span><span class="p">(</span><span class="n">chain</span><span class="o">=</span><span class="s2">"A"</span><span class="p">,</span> <span class="n">subsequence</span><span class="o">=</span><span class="s2">"CAMRGDSSYKLIF"</span><span class="p">)</span>
+<span class="go">np.float32(94.70572)</span>
+
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">get_ensemble_ipae</span><span class="p">(</span><span class="n">chain1</span><span class="o">=</span><span class="s2">"A"</span><span class="p">,</span> <span class="n">subsequence1</span><span class="o">=</span><span class="s2">"CAMRGDSSYKLIF"</span><span class="p">,</span><span class="n">chain2</span><span class="o">=</span><span class="s2">"P"</span><span class="p">)</span>
+<span class="go">np.float32(2.671077)</span>
+
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">get_ensemble_ipae</span><span class="p">(</span><span class="n">chain1</span><span class="o">=</span><span class="s2">"A"</span><span class="p">,</span> <span class="n">subsequence1</span><span class="o">=</span><span class="s2">"CAMRGDSSYKLIF"</span><span class="p">,</span><span class="n">chain2</span><span class="o">=</span><span class="s2">"P"</span><span class="p">,</span><span class="n">subsequence2</span><span class="o">=</span><span class="s2">"GPD"</span><span class="p">)</span>
+<span class="go">np.float32(2.3644872)</span>
+</pre></div>
+</div>
+<p>A subsequence must occur <strong>exactly once</strong> in its chain. If it occurs more than
+once, FoldKit raises a <code class="docutils literal notranslate"><span class="pre">ValueError</span></code> that explains how to continue.</p>
+</section>
+<section id="using-a-repeated-subsequence">
+<h2>Using a repeated subsequence<a class="headerlink" href="#using-a-repeated-subsequence" title="Link to this heading">#</a></h2>
+<p>To use a subsequence that occurs more than once, pass its token indices
+instead. <code class="docutils literal notranslate"><span class="pre">get_subchain_tokens</span></code> returns the tokens for a chosen occurrence
+(<code class="docutils literal notranslate"><span class="pre">subchain_num</span></code> is 1-indexed):</p>
+<div class="highlight-pycon notranslate"><div class="highlight"><pre><span></span><span class="gp">&gt;&gt;&gt; </span><span class="n">b_tokens</span> <span class="o">=</span> <span class="n">result_obj</span><span class="o">.</span><span class="n">get_subchain_tokens</span><span class="p">(</span><span class="s2">"B"</span><span class="p">,</span> <span class="s2">"CAAS"</span><span class="p">)</span>
+<span class="gp">&gt;&gt;&gt; </span><span class="n">p_tokens</span> <span class="o">=</span> <span class="n">result_obj</span><span class="o">.</span><span class="n">get_subchain_tokens</span><span class="p">(</span><span class="s2">"P"</span><span class="p">,</span> <span class="s2">"NLV"</span><span class="p">,</span> <span class="n">subchain_num</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+
+<span class="gp">&gt;&gt;&gt; </span><span class="n">result_obj</span><span class="o">.</span><span class="n">get_ensemble_ipae</span><span class="p">(</span><span class="n">tokens1</span><span class="o">=</span><span class="n">b_tokens</span><span class="p">,</span> <span class="n">tokens2</span><span class="o">=</span><span class="n">p_tokens</span><span class="p">)</span>
+<span class="gp">...</span>
+</pre></div>
+</div>
+<p>Pair metrics take either chains or tokens, not both. For <code class="docutils literal notranslate"><span class="pre">plddt</span></code>, pass atom
+indices with <code class="docutils literal notranslate"><span class="pre">atoms=</span></code> instead of <code class="docutils literal notranslate"><span class="pre">tokens=</span></code>.</p>
+</section>
+<section id="available-metrics">
+<h2>Available metrics<a class="headerlink" href="#available-metrics" title="Link to this heading">#</a></h2>
+<p>Each metric is available as <code class="docutils literal notranslate"><span class="pre">get_all_&lt;metric&gt;</span></code> and <code class="docutils literal notranslate"><span class="pre">get_ensemble_&lt;metric&gt;</span></code>.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<colgroup>
+<col style="width: 20.0%" />
+<col style="width: 40.0%" />
+<col style="width: 40.0%" />
+</colgroup>
+<thead>
+<tr class="row-odd"><th class="head"><p>Metric</p></th>
+<th class="head"><p>Description</p></th>
+<th class="head"><p>Restrict with</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">plddt</span></code></p></td>
+<td><p>Per-atom pLDDT</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">chain</span></code>, <code class="docutils literal notranslate"><span class="pre">atoms</span></code>, <code class="docutils literal notranslate"><span class="pre">subsequence</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">pae</span></code></p></td>
+<td><p>Predicted aligned error</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">chain</span></code>, <code class="docutils literal notranslate"><span class="pre">tokens</span></code>, <code class="docutils literal notranslate"><span class="pre">subsequence</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ipae</span></code></p></td>
+<td><p>Interface PAE between two chains</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">chain1</span></code>/<code class="docutils literal notranslate"><span class="pre">chain2</span></code>, <code class="docutils literal notranslate"><span class="pre">tokens1</span></code>/<code class="docutils literal notranslate"><span class="pre">tokens2</span></code>, <code class="docutils literal notranslate"><span class="pre">subsequence1</span></code>/<code class="docutils literal notranslate"><span class="pre">subsequence2</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ptm</span></code></p></td>
+<td><p>Global or per-chain pTM</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">chain</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">iptm</span></code></p></td>
+<td><p>Global or per-chain-pair ipTM</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">chain1</span></code>/<code class="docutils literal notranslate"><span class="pre">chain2</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">contact_probs</span></code></p></td>
+<td><p>Contact probabilities between two chains</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">chain1</span></code>/<code class="docutils literal notranslate"><span class="pre">chain2</span></code>, <code class="docutils literal notranslate"><span class="pre">tokens1</span></code>/<code class="docutils literal notranslate"><span class="pre">tokens2</span></code>, <code class="docutils literal notranslate"><span class="pre">subsequence1</span></code>/<code class="docutils literal notranslate"><span class="pre">subsequence2</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ipsae</span></code></p></td>
+<td><p>ipSAE (see <a class="reference external" href="https://github.com/DunbrackLab/IPSAE">IPSAE</a>)</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">chain1</span></code>/<code class="docutils literal notranslate"><span class="pre">chain2</span></code>, <code class="docutils literal notranslate"><span class="pre">pae_cutoff</span></code>, <code class="docutils literal notranslate"><span class="pre">d0</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</section>
+
+
+                </article>
+              
+              
+              
+              
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#load-an-exported-result">Load an exported result</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#inspecting-the-ensemble">Inspecting the ensemble</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#choosing-aggregations">Choosing aggregations</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#restricting-metrics-to-a-subsequence">Restricting metrics to a subsequence</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#using-a-repeated-subsequence">Using a repeated subsequence</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#available-metrics">Available metrics</a></li>
+</ul>
+  </nav></div>
+
+  <div class="sidebar-secondary-item">
+
+  <div class="tocsection sourcelink">
+    <a href="_sources/tutorial_python.rst.txt">
+      <i class="fa-solid fa-file-lines"></i> Show Source
+    </a>
+  </div>
+</div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright 2026, Jonathan Levine.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.0.4.
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>
